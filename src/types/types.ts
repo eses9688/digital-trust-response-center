@@ -192,6 +192,7 @@ export type ResponseScene = {
   kind: "response";
   actions: ResponseAction[];
   goTo: string;
+  completionEffects?: Effects;
 };
 
 export type EndingScene = {
@@ -224,6 +225,9 @@ export type Episode = {
   endings?: EndingDef[];
   timeEvents?: TimeEventDef[];
   hubSceneId?: string;
+  introNotice?: string;
+  showProgressHud?: boolean;
+  showRank?: boolean;
   learningCard?: LearningCard;
 };
 

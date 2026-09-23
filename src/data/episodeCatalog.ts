@@ -4,7 +4,7 @@ export const episodeCatalog: EpisodeCatalogEntry[] = [
   {
     id: "ep1",
     episodeNumber: 1,
-    title: "피싱 메일",
+    title: "새 메일이 도착했습니다",
     icon: "📧",
     difficulty: 2,
     locked: false,

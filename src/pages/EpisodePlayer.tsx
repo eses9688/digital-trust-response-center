@@ -74,6 +74,8 @@ function findEffects(scene: Scene, nextSceneId: string): Effects | undefined {
       return nextSceneId === scene.goTo ? scene.reportEffects : undefined;
     case "damage":
       return nextSceneId === scene.goTo ? scene.goToEffects : undefined;
+    case "response":
+      return nextSceneId === scene.goTo ? scene.completionEffects : undefined;
     case "install":
       return nextSceneId === scene.goTo ? scene.effects : undefined;
     case "browser": {
@@ -192,7 +194,9 @@ function EpisodePlayer() {
             </p>
           )}
           <p className="text-slate-100 font-bold text-2xl">{episode.title}</p>
-          <p className="text-slate-500">시작합니다.</p>
+          <p className="text-slate-500">
+            {episode.introNotice ?? "시작합니다."}
+          </p>
         </div>
       </Screen>
     );
@@ -211,7 +215,7 @@ function EpisodePlayer() {
   }
 
   const hud =
-    episode.evidence && episode.evidence.length > 0 ? (
+    episode.showProgressHud !== false && episode.evidence && episode.evidence.length > 0 ? (
       <button
         onClick={() => setShowEvidencePanel(true)}
         className="fixed top-3 right-3 z-50 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-300 cursor-pointer hover:border-slate-600"
@@ -311,7 +315,7 @@ function EpisodePlayer() {
       sceneElement = (
         <SummarySceneView
           scene={summaryScene}
-          rank={rank}
+          rank={episode.showRank === false ? undefined : rank}
           evidenceFound={evidenceTotal > 0 ? evidenceFound : undefined}
           evidenceTotal={evidenceTotal > 0 ? evidenceTotal : undefined}
         />

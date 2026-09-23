@@ -27,7 +27,9 @@ function SummarySceneView({ scene, rank, evidenceFound, evidenceTotal }: Props) 
     <Screen>
       <div className="flex flex-col gap-6">
         <div className="flex items-center justify-between">
-          <p className="text-cyan-400 font-bold text-lg">✔ 신고 완료</p>
+          <p className="text-cyan-400 font-bold text-lg">
+            {rank ? "✔ 신고 완료" : "✔ 체험 완료"}
+          </p>
           {rank && (
             <div
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border ${rankStyles[rank]}`}
