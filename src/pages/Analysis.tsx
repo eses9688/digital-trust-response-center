@@ -5,6 +5,7 @@ import Screen from "../components/Screen";
 
 const formatLabel: Record<string, string> = {
   sms: "문자 메시지", kakao: "카카오톡", email: "이메일", video: "영상", sns: "SNS",
+  call: "통화 녹취록", photo: "사진",
 };
 
 function Analysis() {

@@ -52,7 +52,7 @@ export type CompareClue = {
 };
 
 export type VictimScene = {
-  format: "sms" | "kakao" | "email" | "video" | "sns";
+  format: "sms" | "kakao" | "email" | "video" | "sns" | "call" | "photo";
   segments?: MessageSegment[]; // 메시지형 (Stage 1~3)
   compare?: {
     // 비교형 (Stage 4)
