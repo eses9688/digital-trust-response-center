@@ -18,7 +18,7 @@ function Analysis() {
   if (!c) return <Screen><p>없는 사건입니다.</p></Screen>;
 
   function handleClueClick(evidenceId: string) {
-    if (!foundIds.includes(evidenceId)) setFoundIds([...foundIds, evidenceId]);
+    setFoundIds((prev) => (prev.includes(evidenceId) ? prev : [...prev, evidenceId]));
   }
 
   function handleChoice(choiceId: string) {
