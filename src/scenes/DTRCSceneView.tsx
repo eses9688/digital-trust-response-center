@@ -65,6 +65,7 @@ function DTRCSceneView({ scene, onAdvance, damage }: Props) {
         <Button variant="ghost" onClick={() => onAdvance("finish-unreported")}>
           신고 없이 체험 마치기
         </Button>
+        {scene.backGoTo && <Button variant="ghost" onClick={() => onAdvance("back")}>신고하지 않고 돌아가기</Button>}
       </div>
     </Screen>
   );

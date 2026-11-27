@@ -40,7 +40,9 @@ export type SearchResultSet = {
 
 export type PageSegment =
   | { type: "text"; value: string }
-  | { type: "link"; value: string; targetPageId?: string; targetQuery?: string };
+  | { type: "link"; value: string; targetPageId?: string; targetQuery?: string }
+  | { type: "action"; id: string; value: string; goTo?: string; effects?: Effects;
+      availableWhen?: string; unavailableWhen?: string };
 
 export type WebPage = {
   id: string;
@@ -138,6 +140,7 @@ export type DTRCScene = {
   kind: "dtrc";
   intro: string;
   incidentTypes: IncidentType[];
+  backGoTo?: string;
   goTo: string;
   finishGoTo: string;
 };
@@ -162,6 +165,7 @@ export type InstallScene = {
   id: string;
   kind: "install";
   appName: string;
+  cancelGoTo?: string;
   goTo: string;
   effects?: Effects;
 };
@@ -202,7 +206,78 @@ export type EndingScene = {
   kind: "ending";
 };
 
+export type PhoneAppId = "messages" | "browser" | "contacts" | "delivery" | "store" | "settings" | "installed" | "recovery";
+
+export type PhoneMessage = {
+  id: string;
+  sender: string;
+  number: string;
+  text: string;
+  time: string;
+  link?: { label: string; pageId: string; effects?: Effects };
+};
+
+export type PhoneNotification = {
+  id: string;
+  title: string;
+  description: string;
+  target: { app: "messages"; messageId: string } | { app: "browser"; pageId?: string }
+    | { app: "contacts"; contactId?: string }
+    | { app: "delivery" | "store" | "settings" | "installed" | "recovery" };
+  afterAction?: string;
+};
+
+export type PhoneContact = { id: string; name: string; detail: string; number: string };
+
+export type PhoneDelivery = {
+  name: string;
+  shipments: { id: string; item: string; order: string; tracking: string; status: string;
+    address: string; updates: string[] }[];
+  support: { name: string; number: string; hours: string };
+};
+
+export type PhoneStore = { name: string; apps: {
+  id: string; name: string; publisher: string; description: string;
+}[] };
+
+export type PhoneInstallable = {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  permissions: { id: string; label: string; prompt: string; risk: DamageType;
+    resetRecovery?: string[] }[];
+};
+
+export type PhoneRecovery = {
+  id: string;
+  title: string;
+  description: string;
+  confirmLabel: string;
+  completedLabel: string;
+  whenDamage: DamageType;
+};
+
+export type PhoneScene = {
+  kind: "phone";
+  id: string;
+  time: string;
+  messages?: PhoneMessage[];
+  browser?: BrowserScene;
+  contacts?: PhoneContact[];
+  delivery?: PhoneDelivery;
+  store?: PhoneStore;
+  settings?: boolean;
+  installable?: PhoneInstallable;
+  recovery?: PhoneRecovery[];
+  notifications?: PhoneNotification[];
+  initialApp?: PhoneAppId;
+  reportGoTo?: string;
+  finishGoTo: string;
+};
+
 export type Scene =
+  | PhoneScene
   | DesktopScene
   | InboxScene
   | ReadingScene

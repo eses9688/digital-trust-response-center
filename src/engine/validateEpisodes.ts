@@ -1,11 +1,19 @@
 import type { Episode, EpisodeCatalogEntry } from "../types/types";
 import { advance, makeInitialState, resolveEnding } from "./gameEngine";
 import { getSceneActions } from "./sceneActions";
+import { availableApps } from "../phone/navigation";
+import { phoneAppKey } from "./phoneActions";
 import { damageLabels } from "./types";
 
 function reachableEndings(episode: Episode): Set<string> {
   const sceneById = new Map(episode.scenes.map((scene) => [scene.id, scene]));
   const seen = new Set<string>();
+  const scenarioActions = episode.scenes.flatMap((scene) => getSceneActions(scene, episode));
+  // Read flags and UI-only values cannot change which endings are reachable.
+  const relevantKeys = new Set([
+    ...scenarioActions.flatMap((action) => [action.availableWhen, action.unavailableWhen]),
+    ...episode.endings.flatMap((ending) => ending.conditions.map(({ key }) => key)),
+  ]);
   const reached = new Set<string>();
   const pending = [makeInitialState(episode)];
   const maxTime = Math.max(0, ...(episode.timeEvents ?? []).map((event) => event.minElapsed));
@@ -15,7 +23,7 @@ function reachableEndings(episode: Episode): Set<string> {
     const key = JSON.stringify([
       run.sceneId, Math.min(run.elapsedTime, maxTime),
       [...run.firedTimeEvents].sort(), [...damage].sort(), [...recovery].sort(),
-      Object.entries(state).sort(([a], [b]) => a.localeCompare(b)), common,
+      Object.entries(state).filter(([key]) => relevantKeys.has(key)).sort(([a], [b]) => a.localeCompare(b)), common,
     ]);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -50,7 +58,7 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
     if (!scenes.has(episode.startSceneId)) issue("missing start scene");
     if (episode.hubSceneId && !scenes.has(episode.hubSceneId)) issue("missing hub scene");
 
-    const actionIds = new Set<string>();
+    const actionIds = new Set(episode.scenes.flatMap((scene) => getSceneActions(scene, episode).map((action) => action.id)));
     const recoveryIds = new Set<string>();
     const stateValues = new Map(Object.entries(episode.initialState ?? {}));
     for (const scene of episode.scenes) {
@@ -58,7 +66,6 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
       for (const action of getSceneActions(scene, episode)) {
         if (!action.id.trim() || localIds.has(action.id)) issue(`empty or duplicate action in ${scene.id}: ${action.id}`);
         localIds.add(action.id);
-        actionIds.add(action.id);
         if (action.goTo !== undefined && !scenes.has(action.goTo)) issue(`invalid destination for ${scene.id}/${action.id}: ${action.goTo}`);
         for (const id of action.effects?.recovery ?? []) recoveryIds.add(id);
         for (const [key, value] of Object.entries(action.effects?.episode ?? {})) {
@@ -68,24 +75,63 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
         const time = action.effects?.timeCost ?? 0;
         if (!Number.isFinite(time) || time < 0) issue(`invalid time cost for ${action.id}`);
       }
-      if (scene.kind !== "browser") continue;
-      for (const query of scene.suggestedQueries) {
-        if (!Object.hasOwn(scene.results, query)) issue(`unknown browser query: ${query}`);
-      }
-      for (const result of Object.values(scene.results)) {
-        for (const item of result.items) {
-          if (item.targetPageId && !Object.hasOwn(scene.pages, item.targetPageId)) issue(`unknown browser page: ${item.targetPageId}`);
+      if (scene.kind === "phone") {
+        const apps = availableApps(scene, episode.initialState);
+        if (!apps.length || (scene.initialApp && !apps.includes(scene.initialApp))) issue(`invalid phone apps: ${scene.id}`);
+        const messages = new Set(scene.messages?.map((message) => message.id));
+        const contacts = new Set(scene.contacts?.map((contact) => contact.id));
+        const notices = new Set(scene.notifications?.map((notice) => notice.id));
+        const notificationApps = scene.installable
+          ? availableApps(scene, { [phoneAppKey(scene.installable.id, "installed")]: true }) : apps;
+        for (const [kind, ids] of [
+          ["shipment", scene.delivery?.shipments.map(({ id }) => id)],
+          ["store app", scene.store?.apps.map(({ id }) => id)],
+          ["permission", scene.installable?.permissions.map(({ id }) => id)],
+          ["recovery step", scene.recovery?.map(({ id }) => id)],
+        ] as const) {
+          if (ids && (new Set(ids).size !== ids.length || ids.some((id) => !id.trim()))) {
+            issue(`empty or duplicate phone ${kind}: ${scene.id}`);
+          }
+        }
+        if (scene.installable && !scene.settings) issue(`installable app requires settings: ${scene.id}`);
+        if (messages.size !== (scene.messages?.length ?? 0) || messages.has("")) issue(`empty or duplicate phone message: ${scene.id}`);
+        if (contacts.size !== (scene.contacts?.length ?? 0) || contacts.has("")) issue(`empty or duplicate phone contact: ${scene.id}`);
+        if (notices.size !== (scene.notifications?.length ?? 0) || notices.has("")) issue(`empty or duplicate phone notice: ${scene.id}`);
+        for (const message of scene.messages ?? []) {
+          if (message.link && (!scene.browser || !Object.hasOwn(scene.browser.pages, message.link.pageId))) {
+            issue(`unknown phone browser page: ${message.link.pageId}`);
+          }
+        }
+        for (const notice of scene.notifications ?? []) {
+          const target = notice.target;
+          if (!notificationApps.includes(target.app)
+            || (target.app === "messages" && !messages.has(target.messageId))
+            || (target.app === "contacts" && target.contactId && !contacts.has(target.contactId))
+            || (target.app === "browser" && target.pageId && !Object.hasOwn(scene.browser?.pages ?? {}, target.pageId))
+            || (notice.afterAction && !actionIds.has(notice.afterAction))) {
+            issue(`invalid phone notification: ${notice.id}`);
+          }
         }
       }
-      for (const [key, page] of Object.entries(scene.pages)) {
+      const browser = scene.kind === "browser" ? scene : scene.kind === "phone" ? scene.browser : undefined;
+      if (!browser) continue;
+      for (const query of browser.suggestedQueries) {
+        if (!Object.hasOwn(browser.results, query)) issue(`unknown browser query: ${query}`);
+      }
+      for (const result of Object.values(browser.results)) {
+        for (const item of result.items) {
+          if (item.targetPageId && !Object.hasOwn(browser.pages, item.targetPageId)) issue(`unknown browser page: ${item.targetPageId}`);
+        }
+      }
+      for (const [key, page] of Object.entries(browser.pages)) {
         if (key !== page.id) issue(`browser page key does not match ID: ${key}`);
         for (const segment of page.body) {
           if (segment.type !== "link") continue;
           const targetsPage = Boolean(segment.targetPageId);
           const targetsQuery = Boolean(segment.targetQuery);
           if (targetsPage === targetsQuery
-            || (segment.targetPageId && !Object.hasOwn(scene.pages, segment.targetPageId))
-            || (segment.targetQuery && !Object.hasOwn(scene.results, segment.targetQuery))) {
+            || (segment.targetPageId && !Object.hasOwn(browser.pages, segment.targetPageId))
+            || (segment.targetQuery && !Object.hasOwn(browser.results, segment.targetQuery))) {
             issue(`invalid browser link in ${page.id}: ${segment.value}`);
           }
         }

@@ -37,6 +37,7 @@ export function advance(episode: Episode, run: RunState, actionId: string): RunS
   const scene = episode.scenes.find((item) => item.id === run.sceneId);
   const action = scene && getSceneActions(scene, episode).find((item) => item.id === actionId);
   if (!action || (action.whenDamage && !run.state.damage.includes(action.whenDamage))
+    || (action.availableWhen && run.state.episode[action.availableWhen] !== true)
     || (action.unavailableWhen && run.state.episode[action.unavailableWhen] === true)) return run;
   if (scene?.kind === "response" && actionId === "complete-response" && !scene.finishGoTo
     && !scene.actions.every(({ id }) => run.state.recovery.includes(id))) return run;
@@ -44,7 +45,8 @@ export function advance(episode: Episode, run: RunState, actionId: string): RunS
   const effects = action.effects;
   const elapsedTime = run.elapsedTime + (effects?.timeCost ?? 0);
   const damage = [...new Set([...run.state.damage, ...(effects?.damage ?? [])])];
-  const recovery = [...new Set([...run.state.recovery, ...(effects?.recovery ?? [])])];
+  const priorRecovery = run.state.recovery.filter((id) => !effects?.resetRecovery?.includes(id));
+  const recovery = [...new Set([...priorRecovery, ...(effects?.recovery ?? [])])];
   const contained = damage.length > 0 && damage.every((type) => {
     const required = episode.recoveryRequirements[type];
     return required !== undefined && required.length > 0 && required.every((id) => recovery.includes(id));

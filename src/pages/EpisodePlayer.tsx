@@ -16,6 +16,7 @@ import ResponseSceneView from "../scenes/ResponseSceneView";
 import InstallSceneView from "../scenes/InstallSceneView";
 import BrowserSceneView from "../scenes/BrowserSceneView";
 import Screen from "../components/Screen";
+import PhoneSceneView from "../phone/PhoneSceneView";
 
 function EpisodeRun({ episode, episodeNumber, onRetry }: {
   episode: Episode;
@@ -52,6 +53,10 @@ function EpisodeRun({ episode, episodeNumber, onRetry }: {
 
   function closeToHub() {
     handleAdvance("close-window");
+  }
+
+  function abandon() {
+    if (window.confirm("체험을 중단하면 이번 회차는 기록되지 않습니다. 나갈까요?")) navigate("/dashboard");
   }
 
   if (showIntro) {
@@ -120,6 +125,7 @@ function EpisodeRun({ episode, episodeNumber, onRetry }: {
       sceneElement = <InstallSceneView {...props} key={scene.id} scene={scene} />;
       break;
     case "browser":
+    case "phone":
       break;
   }
 
@@ -131,12 +137,16 @@ function EpisodeRun({ episode, episodeNumber, onRetry }: {
           <BrowserSceneView {...props} scene={browser} onClose={closeToHub} actions={run.actions} />
         </div>,
       ] : [])}
-      <button className="fixed bottom-4 right-4 z-20 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-300"
-        onClick={() => {
-          if (window.confirm("체험을 중단하면 이번 회차는 기록되지 않습니다. 나갈까요?")) navigate("/dashboard");
-        }}>
-        체험 중단
-      </button>
+      {episode.scenes.flatMap((phone) => phone.kind === "phone" ? [
+        <div key={phone.id} hidden={scene.id !== phone.id}>
+          <PhoneSceneView {...props} scene={phone} state={run.state.episode} damage={run.state.damage}
+            recovery={run.state.recovery} actions={run.actions} onExit={abandon} />
+        </div>,
+      ] : [])}
+      {scene.kind !== "phone" && (
+        <button className="fixed bottom-4 right-4 z-20 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-300"
+          onClick={abandon}>체험 중단</button>
+      )}
     </>
   );
 }

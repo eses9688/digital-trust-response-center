@@ -31,7 +31,7 @@ function InstallSceneView({ scene, onAdvance }: Props) {
         <p className="text-4xl">📥</p>
         <p className="text-slate-100 font-bold">{scene.appName}</p>
         <p className="text-slate-500 text-sm">
-          {done ? "설치 완료" : "다운로드 중..."}
+          {done ? "모의 설치 준비 완료" : "모의 설치 중…"}
         </p>
 
         <div className="w-full max-w-xs bg-slate-900 border border-slate-800 rounded-full h-3 overflow-hidden">
@@ -42,9 +42,10 @@ function InstallSceneView({ scene, onAdvance }: Props) {
         </div>
         <p className="text-slate-500 text-xs">{progress}%</p>
 
+        {scene.cancelGoTo && <Button variant="ghost" onClick={() => onAdvance("cancel-install")}>설치 취소</Button>}
         {done && (
           <Button className="mt-2" onClick={() => onAdvance("installation-complete")}>
-            다음
+            설치 완료 확인
           </Button>
         )}
       </div>

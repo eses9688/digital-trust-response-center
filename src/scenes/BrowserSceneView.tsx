@@ -1,11 +1,20 @@
-import { useRef, useState } from "react";
+import { useImperativeHandle, useRef, useState } from "react";
+import type { Ref } from "react";
 import type { BrowserScene } from "../types/types";
-import type { UserAction } from "../engine/types";
+import type { EpisodeState, UserAction } from "../engine/types";
 import Screen from "../components/Screen";
 import WindowTitleBar from "../components/WindowTitleBar";
 import HistoryPanel from "../components/HistoryPanel";
 
+export type BrowserControls = {
+  openLinkedPage: (pageId: string) => void;
+  back: () => boolean;
+};
+
 type Props = {
+  embedded?: boolean;
+  episodeState?: EpisodeState;
+  ref?: Ref<BrowserControls>;
   scene: BrowserScene;
   onAdvance: (actionId: string) => void;
   onClose: () => void;
@@ -27,7 +36,7 @@ function tabLabel(scene: BrowserScene, tab: BrowserEntry): string {
   return tab.submittedQuery ?? "새 탭";
 }
 
-function BrowserSceneView({ scene, onAdvance, onClose, actions }: Props) {
+function BrowserSceneView({ scene, onAdvance, onClose, actions, embedded, ref, episodeState = {} }: Props) {
   const [tabs, setTabs] = useState<Tab[]>([
     { id: 0, current: emptySearch, back: [] },
   ]);
@@ -49,9 +58,10 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions }: Props) {
   }
 
   function goBack() {
-    if (!active.back.length) return;
+    if (!active.back.length) return false;
     updateActiveTab((tab) => ({ ...tab, current: tab.back[tab.back.length - 1], back: tab.back.slice(0, -1) }));
     onAdvance("browser-back");
+    return true;
   }
 
   function openPage(pageId: string) {
@@ -59,11 +69,18 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions }: Props) {
     onAdvance(`page:${pageId}`);
   }
 
-  function newBlankTab() {
+  function addTab(current: BrowserEntry) {
     const id = nextTabId.current++;
-    setTabs((prev) => [...prev, { id, current: emptySearch, back: [] }]);
+    setTabs((prev) => [...prev, { id, current, back: [] }]);
     setActiveIndex(tabs.length);
   }
+
+  useImperativeHandle(ref, () => ({
+    openLinkedPage(pageId) {
+      addTab({ kind: "page", pageId });
+    },
+    back: goBack,
+  }));
 
   function closeTab(index: number) {
     if (tabs.length <= 1) return;
@@ -78,12 +95,20 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions }: Props) {
   function runSearch(raw: string) {
     const normalized = raw.trim();
     if (!normalized) return;
+    if (embedded) {
+      const address = normalized.replace(/^https?:\/\//i, "").replace(/\/$/, "").toLowerCase();
+      const page = Object.values(scene.pages).find((entry) => entry.url.toLowerCase() === address);
+      if (page) {
+        openPage(page.id);
+        return;
+      }
+    }
     navigate({ kind: "search", query: normalized, submittedQuery: normalized });
     onAdvance(Object.hasOwn(scene.results, normalized) ? scene.results[normalized].actionId : "search-other");
   }
 
-  return (
-    <Screen monitor topBar={<WindowTitleBar title="브라우저" onClose={onClose} onBack={active.back.length ? goBack : undefined} />}>
+  const content = (
+    <>
       <div className="flex flex-col gap-4 h-full">
         <div className="flex items-center gap-1 flex-wrap flex-shrink-0" aria-label="브라우저 탭">
           {tabs.map((tab, i) => (
@@ -106,7 +131,7 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions }: Props) {
             </div>
           ))}
           <button
-            onClick={newBlankTab}
+            onClick={() => addTab(emptySearch)}
             aria-label="새 탭 열기"
             className="text-slate-500 text-xs min-h-10 px-2 py-1 sm:min-h-7 hover:text-slate-300 cursor-pointer"
           >
@@ -139,6 +164,8 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions }: Props) {
                   );
                 }}
                 placeholder={scene.homeHint}
+                aria-label={embedded ? "주소 또는 검색어" : undefined}
+                autoComplete="off"
                 className="w-0 min-w-0 flex-1 bg-slate-900 border border-slate-800 rounded-lg px-4 py-3 text-slate-200 placeholder:text-slate-600 outline-none focus:border-cyan-700"
               />
               <button
@@ -205,12 +232,14 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions }: Props) {
                 <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
                   <p className="text-slate-100 font-bold mb-3">{page.title}</p>
                   <p className="text-slate-300 whitespace-pre-line leading-relaxed">
-                    {page.body.map((segment, i) =>
-                      segment.type === "link" ? (
+                    {page.body.filter((segment) => segment.type !== "action"
+                      || ((!segment.availableWhen || episodeState[segment.availableWhen] === true)
+                        && (!segment.unavailableWhen || episodeState[segment.unavailableWhen] !== true))).map((segment, i) =>
+                      segment.type !== "text" ? (
                         <button
                           key={i}
                           onClick={() =>
-                            segment.targetPageId
+                            segment.type === "action" ? onAdvance(segment.id) : segment.targetPageId
                               ? openPage(segment.targetPageId)
                               : segment.targetQuery
                                 ? runSearch(segment.targetQuery)
@@ -237,8 +266,12 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions }: Props) {
           onClose={() => setShowHistory(false)}
         />
       )}
-    </Screen>
+    </>
   );
+
+  if (embedded) return content;
+  return <Screen monitor topBar={<WindowTitleBar title="브라우저" onClose={onClose}
+    onBack={active.back.length ? goBack : undefined} />}>{content}</Screen>;
 }
 
 export default BrowserSceneView;

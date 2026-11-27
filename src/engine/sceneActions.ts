@@ -1,5 +1,22 @@
-import type { Episode, Scene } from "../types/types";
+import type { BrowserScene, Episode, Scene } from "../types/types";
 import type { SceneAction } from "./types";
+import { getPhoneActions } from "./phoneActions";
+
+export function getBrowserActions(scene: BrowserScene): SceneAction[] {
+  return [
+    { id: "search-other", label: "가상 브라우저에서 검색" },
+    { id: "browser-back", label: "브라우저 이전 페이지로 돌아감" },
+    ...Object.entries(scene.results).map(([query, result]) => ({
+      id: result.actionId, label: `검색: ${query}`, effects: result.effects,
+    })),
+    ...Object.values(scene.pages).flatMap((page) => [
+      { id: `page:${page.id}`, label: `${page.title} 확인`, effects: page.effects },
+      ...page.body.flatMap((segment) => segment.type === "action"
+        ? [{ ...segment, label: segment.value }]
+        : []),
+    ]),
+  ];
+}
 
 export function getSceneActions(scene: Scene, episode: Episode): SceneAction[] {
   const close: SceneAction[] = episode.hubSceneId
@@ -42,24 +59,19 @@ export function getSceneActions(scene: Scene, episode: Episode): SceneAction[] {
         ...scene.options.map((option) => ({ ...option, label: option.text })),
       ];
     case "browser":
-      return [
-        ...close,
-        { id: "search-other", label: "가상 브라우저에서 검색" },
-        { id: "browser-back", label: "브라우저 이전 페이지로 돌아감" },
-        ...Object.entries(scene.results).map(([query, result]) => ({
-          id: result.actionId, label: `검색: ${query}`, effects: result.effects,
-        })),
-        ...Object.values(scene.pages).map((page) => ({
-          id: `page:${page.id}`, label: `${page.title} 확인`, effects: page.effects,
-        })),
-      ];
+      return [...close, ...getBrowserActions(scene)];
+    case "phone":
+      return [...getPhoneActions(scene), ...(scene.browser ? getBrowserActions(scene.browser) : [])];
     case "fakesite":
       return [
         { id: scene.submitActionId, label: scene.submitLabel ?? "모의 정보 제출", goTo: scene.submitGoTo, effects: scene.submitEffects },
         { id: "back", label: scene.backLabel ?? "정보 제출 화면에서 돌아감", goTo: scene.backGoTo, effects: scene.backEffects },
       ];
     case "install":
-      return [{ id: "installation-complete", label: "모의 앱 설치 완료", goTo: scene.goTo, effects: scene.effects }];
+      return [
+        { id: "installation-complete", label: "모의 앱 설치 완료", goTo: scene.goTo, effects: scene.effects },
+        ...(scene.cancelGoTo ? [{ id: "cancel-install", label: "모의 앱 설치 취소", goTo: scene.cancelGoTo }] : []),
+      ];
     case "damage":
       return [
         { id: "view-damage", label: "피해 알림 확인", goTo: scene.goTo, effects: scene.goToEffects },
@@ -78,6 +90,7 @@ export function getSceneActions(scene: Scene, episode: Episode): SceneAction[] {
       ];
     case "dtrc":
       return [
+        ...(scene.backGoTo ? [{ id: "back", label: "신고 화면에서 돌아감", goTo: scene.backGoTo }] : []),
         ...scene.incidentTypes.map((type, index) => ({
           id: `report:${index}`, label: "모의 신고 제출", goTo: scene.goTo, reportType: type.label,
         })),

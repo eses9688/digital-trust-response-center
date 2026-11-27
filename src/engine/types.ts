@@ -4,6 +4,8 @@ export const damageLabels = {
   paymentInfo: "결제정보 노출",
   financialLoss: "금전 피해",
   maliciousApp: "악성 앱 설치",
+  smsAccessRisk: "문자 접근 위험",
+  contactsAccessRisk: "연락처 접근 위험",
   accountTakeover: "계정 탈취",
 } as const;
 
@@ -25,6 +27,7 @@ export type Effects = {
   riskEntered?: true;
   damage?: DamageType[];
   recovery?: string[];
+  resetRecovery?: string[];
   timeCost?: number;
   episode?: EpisodeState;
 };
@@ -37,6 +40,7 @@ export type SceneAction = {
   reportType?: string;
   whenDamage?: DamageType;
   unavailableWhen?: string;
+  availableWhen?: string;
 };
 
 export type UserAction = {
