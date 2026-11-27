@@ -4,16 +4,11 @@ const episode3: Episode = {
   id: "ep3",
   title: "건강검진 결과 스미싱",
   startSceneId: "sms-arrive",
-  initialState: {
-    damaged: false,
-    reported: false,
-  },
-  evidence: [
-    { id: "wrong_org_number", label: "발신기관 번호가 공식 안내와 다름" },
-    { id: "fake_health_url", label: "정식 도메인이 아닌 검진결과 링크" },
-    { id: "unknown_apk_warning", label: "출처를 알 수 없는 앱(APK) 설치 유도" },
-    { id: "excessive_permissions", label: "전화·문자·주소록 등 과도한 권한 요구" },
+  recommendedActions: [
+    { actionId: "check-org", label: "공식 기관 정보 확인", timing: "before_damage" },
+    { actionId: "delete-app", label: "피해 직후 악성 앱 삭제", timing: "after_damage", whenDamage: "maliciousApp" },
   ],
+  recoveryRequirements: { maliciousApp: ["delete-app", "change-password", "check-finance"], personalInfo: ["change-password"] },
   scenes: [
     {
       id: "sms-arrive",
@@ -28,12 +23,10 @@ const episode3: Episode = {
         },
         {
           type: "link",
+          id: "open-suspicious-link",
           value: "http://health-result.kr",
           goTo: "fakesite",
-          effects: {
-            evidenceGained: ["fake_health_url"],
-            footprint: { id: "visited-fakesite", label: "가짜 사이트 방문 (health-result.kr)" },
-          },
+          effects: { riskEntered: true },
         },
       ],
       options: [
@@ -41,10 +34,6 @@ const episode3: Episode = {
           id: "check-org",
           text: "기관 확인",
           goTo: "org-check",
-          effects: {
-            evidenceGained: ["wrong_org_number"],
-            footprint: { id: "checked-org", label: "발신기관 확인" },
-          },
         },
         { id: "delete", text: "삭제", goTo: "dtrc-safe" },
       ],
@@ -59,7 +48,7 @@ const episode3: Episode = {
       ],
       options: [
         { id: "block", text: "차단", goTo: "dtrc-safe" },
-        { id: "report", text: "신고", goTo: "dtrc-safe" },
+        { id: "report", text: "신고 화면 열기", goTo: "dtrc-safe" },
       ],
     },
     {
@@ -68,10 +57,12 @@ const episode3: Episode = {
       domain: "health-result.kr",
       headline: "본인 확인을 위해 인증이 필요합니다",
       fields: [
-        { label: "이름", placeholder: "예: 홍길동" },
-        { label: "생년월일", placeholder: "예: 19900101" },
+        { label: "이름", sample: "한지민 (가상 인물)" },
+        { label: "생년월일", sample: "••••••••" },
       ],
+      submitActionId: "submit-personal-info",
       submitGoTo: "apk-lure",
+      submitEffects: { damage: ["personalInfo"] },
       backGoTo: "sms-arrive",
     },
     {
@@ -87,12 +78,9 @@ const episode3: Episode = {
         },
         {
           type: "link",
+          id: "open-install-link",
           value: "[건강검진 앱 설치 링크]",
           goTo: "apk-install-prompt",
-          effects: {
-            evidenceGained: ["unknown_apk_warning"],
-            footprint: { id: "checked-apk-link", label: "앱 설치 링크 확인" },
-          },
         },
       ],
       options: [
@@ -120,6 +108,7 @@ const episode3: Episode = {
       kind: "install",
       appName: "Health_Result.apk",
       goTo: "apk-permission",
+      effects: { damage: ["maliciousApp"] },
     },
     {
       id: "apk-permission",
@@ -139,19 +128,13 @@ const episode3: Episode = {
           text: "허용",
           goTo: "damage",
           effects: {
-            evidenceGained: ["excessive_permissions"],
-            stateChanges: [{ type: "set", key: "damaged", value: true }],
-            footprint: { id: "granted-permission", label: "앱 권한 허용" },
+            episode: { permissionsGranted: true },
           },
         },
         {
           id: "deny",
           text: "거부",
           goTo: "dtrc-safe",
-          effects: {
-            evidenceGained: ["excessive_permissions"],
-            footprint: { id: "denied-permission", label: "앱 권한 거부" },
-          },
         },
       ],
     },
@@ -189,6 +172,7 @@ const episode3: Episode = {
           text: "① 앱 삭제",
           correct: true,
           goTo: "response",
+          effects: { recovery: ["delete-app"] },
         },
         { id: "keep-using", text: "② 계속 사용", correct: false, goTo: "" },
         {
@@ -219,10 +203,7 @@ const episode3: Episode = {
         { label: "중고거래 사기", description: "중고거래 플랫폼에서 발생하는 사기" },
       ],
       goTo: "ending",
-      reportEffects: {
-        stateChanges: [{ type: "set", key: "reported", value: true }],
-        footprint: { id: "reported", label: "DTRC에 신고함" },
-      },
+      finishGoTo: "ending",
     },
     {
       id: "dtrc-recovered",
@@ -233,12 +214,8 @@ const episode3: Episode = {
         { label: "피싱", description: "이메일을 이용해 개인정보나 금전을 노리는 사기" },
         { label: "중고거래 사기", description: "중고거래 플랫폼에서 발생하는 사기" },
       ],
-      damageTypes: ["악성 앱 설치", "개인정보 유출"],
       goTo: "ending",
-      reportEffects: {
-        stateChanges: [{ type: "set", key: "reported", value: true }],
-        footprint: { id: "reported", label: "DTRC에 신고함" },
-      },
+      finishGoTo: "ending",
     },
     {
       id: "ending",
@@ -248,12 +225,10 @@ const episode3: Episode = {
   endings: [
     {
       id: "safe",
-      title: "안전한 대응",
+      title: "피해 예방",
+      result: "prevented",
       priority: 1,
-      conditions: [
-        { key: "damaged", op: "eq", value: false },
-        { key: "reported", op: "eq", value: true },
-      ],
+      conditions: [],
       incidentSummary: "범인은 당신의 건강 걱정을 이용했습니다.",
       whyFooled: [
         "건강검진기관을 사칭",
@@ -274,11 +249,9 @@ const episode3: Episode = {
     {
       id: "recovered",
       title: "피해 복구 대응",
+      result: "contained",
       priority: 2,
-      conditions: [
-        { key: "damaged", op: "eq", value: true },
-        { key: "reported", op: "eq", value: true },
-      ],
+      conditions: [],
       incidentSummary: "범인은 당신의 건강 걱정을 이용했습니다.",
       whyFooled: [
         "건강검진기관을 사칭",
@@ -290,6 +263,35 @@ const episode3: Episode = {
         "출처 불명의 앱 설치 금지",
         "앱 설치 전 요청 권한 확인",
       ],
+    },
+    {
+      id: "interrupted",
+      title: "피해 발생 전 중단",
+      result: "interrupted",
+      priority: 3,
+      conditions: [],
+      incidentSummary: "의심스러운 경로에 들어갔지만 피해 발생 전에 중단했습니다.",
+      whyFooled: [],
+      tips: ["안내된 링크에서 벗어나 공식 경로로 확인하세요."],
+    },
+    {
+      id: "unresolved",
+      title: "추가 대응이 필요합니다",
+      result: "unresolved",
+      priority: 4,
+      conditions: [],
+      incidentSummary: "피해 이후 필요한 대응이 남아 있습니다.",
+      whyFooled: [],
+      tips: ["결과에 표시된 피해와 대응 수칙을 확인하세요."],
+    },
+    {
+      id: "fallback",
+      title: "체험 완료",
+      priority: 99,
+      conditions: [],
+      incidentSummary: "체험을 마쳤습니다.",
+      whyFooled: [],
+      tips: ["의심스러운 안내는 공식 경로로 확인하세요."],
     },
   ],
   learningCard: {

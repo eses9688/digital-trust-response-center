@@ -1,13 +1,11 @@
-import type { FootprintEntry } from "../engine/types";
+import type { UserAction } from "../engine/types";
 
 type Props = {
-  entries: FootprintEntry[];
+  entries: UserAction[];
   onClose: () => void;
 };
 
 function HistoryPanel({ entries, onClose }: Props) {
-  const sorted = [...entries].sort((a, b) => a.atMinute - b.atMinute);
-
   return (
     <div
       className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center px-6"
@@ -18,13 +16,13 @@ function HistoryPanel({ entries, onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <p className="text-slate-100 font-bold mb-4">🕘 방문 기록</p>
-        <div className="flex flex-col gap-2">
-          {sorted.length === 0 ? (
+        <div className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
+          {entries.length === 0 ? (
             <p className="text-slate-600 text-sm">아직 기록이 없습니다.</p>
           ) : (
-            sorted.map((entry) => (
-              <p key={entry.id} className="text-slate-300 text-sm">
-                {entry.atMinute}분 — {entry.label}
+            entries.map((entry) => (
+              <p key={entry.sequence} className="text-slate-300 text-sm">
+                {entry.sequence} — {entry.label}
               </p>
             ))
           )}

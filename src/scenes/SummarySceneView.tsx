@@ -1,100 +1,107 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { SummaryScene } from "../types/types";
-import type { Rank } from "../engine/types";
+import type { CompletedRun, EndingDef, RecommendedAction } from "../engine/types";
+import { damageLabels } from "../engine/types";
+import { exportRun, saveCompletedRun } from "../storage/storage";
+import type { Episode } from "../types/types";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
 
 type Props = {
-  scene: SummaryScene;
-  rank?: Rank;
-  evidenceFound?: number;
-  evidenceTotal?: number;
+  episode: Episode;
+  ending: EndingDef;
+  run: CompletedRun;
+  feedback: (RecommendedAction & { completed: boolean })[];
+  onRetry: () => void;
 };
 
-const rankStyles: Record<Rank, string> = {
-  S: "border-amber-500 bg-amber-950/30 text-amber-300",
-  A: "border-cyan-500 bg-cyan-950/30 text-cyan-300",
-  B: "border-slate-500 bg-slate-800/60 text-slate-300",
-  C: "border-red-700 bg-red-950/30 text-red-300",
-};
-
-function SummarySceneView({ scene, rank, evidenceFound, evidenceTotal }: Props) {
+function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
   const navigate = useNavigate();
-  const [showHypothetical, setShowHypothetical] = useState(false);
+  const [saved, setSaved] = useState<boolean | null>(null);
+  const explanations = [...ending.whyFooled, ...run.damage.flatMap((type) => {
+    const detail = ending.damageExplanation?.[type];
+    return detail ? [detail] : [];
+  })];
+
+  useEffect(() => {
+    // Saving is idempotent, including StrictMode's effect replay.
+    const success = saveCompletedRun(run);
+    const timer = window.setTimeout(() => setSaved(success), 0);
+    return () => window.clearTimeout(timer);
+  }, [run]);
+
+  function downloadRun() {
+    const url = URL.createObjectURL(new Blob([exportRun(run)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `dtrc-${run.episodeId}-result.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   return (
     <Screen>
       <div className="flex flex-col gap-6">
-        <div className="flex items-center justify-between">
-          <p className="text-cyan-400 font-bold text-lg">
-            {rank ? "✔ 신고 완료" : "✔ 체험 완료"}
-          </p>
-          {rank && (
-            <div
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border ${rankStyles[rank]}`}
-            >
-              <span className="font-bold text-lg leading-none">{rank}</span>
-              {evidenceFound !== undefined && evidenceTotal !== undefined && (
-                <span className="text-xs opacity-80">
-                  증거 {evidenceFound}/{evidenceTotal}
-                </span>
-              )}
-            </div>
+        <header className="space-y-2">
+          <p className="text-cyan-300">{episode.title}</p>
+          <h1 className="text-2xl font-bold text-slate-100">{ending.title}</h1>
+          <p>{ending.incidentSummary}</p>
+        </header>
+        <dl className="grid gap-3 rounded-xl bg-slate-900 p-4 sm:grid-cols-3">
+          <div><dt className="font-bold">모의 피해</dt><dd>{run.damage.map((type) => damageLabels[type]).join(", ") || "없음"}</dd></div>
+          <div><dt className="font-bold">추가 피해 완화</dt><dd>{run.damage.length === 0 ? "해당 없음" : run.contained ? "필요한 대응 완료" : "필요한 대응 남음"}</dd></div>
+          <div><dt className="font-bold">모의 신고</dt><dd>{run.reported ? run.reportType : "신고하지 않음"}</dd></div>
+        </dl>
+
+        <section>
+          <h2 className="font-bold mb-2">행동 타임라인</h2>
+          <ol className="list-decimal pl-5 space-y-1">
+            {run.actions.map((action) => (
+              <li key={action.sequence}>
+                {action.label}{action.reportType && ` (${action.reportType})`}
+                {run.damage.length > 0 && <span className="text-slate-400 text-sm"> · {action.timing === "after_damage" ? "피해 이후" : "피해 발생 전"}</span>}
+              </li>
+            ))}
+          </ol>
+        </section>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {[true, false].map((completed) => {
+            const items = feedback.filter((item) => item.completed === completed);
+            return (
+              <section key={String(completed)} className="rounded-xl bg-slate-900 p-4">
+                <h2 className="font-bold mb-2">{completed ? "잘한 행동" : "개선할 행동"}</h2>
+                {items.length ? <ul className="list-disc pl-5">{items.map((item) =>
+                  <li key={item.actionId}>{item.label}</li>,
+                )}</ul> : <p className="text-slate-400">{completed ? "이번 회차에 확인된 추천 행동이 없습니다." : "이번 회차의 추천 행동을 모두 수행했습니다."}</p>}
+              </section>
+            );
+          })}
+        </div>
+        {explanations.length > 0 && <section>
+          <h2 className="font-bold mb-2">{ending.whyFooledLabel ?? "사기범이 노린 것"}</h2>
+          <ul className="list-disc pl-5">{explanations.map((line) => <li key={line}>{line}</li>)}</ul>
+        </section>}
+        <section>
+          <h2 className="font-bold mb-2">예방 및 대응 수칙</h2>
+          <ul className="list-disc pl-5">{ending.tips.map((tip) => <li key={tip}>{tip}</li>)}</ul>
+          {ending.hypotheticalDamage && ending.hypotheticalDamage.length > 0 && (
+            <details className="mt-3">
+              <summary>위험한 요청에 응했다면?</summary>
+              <ul className="list-disc pl-5">{ending.hypotheticalDamage.map((line) => <li key={line}>{line}</li>)}</ul>
+            </details>
           )}
+        </section>
+        <section className="rounded-xl border border-cyan-800 bg-slate-900 p-4">
+          <h2 className="font-bold">{episode.learningCard.cardTitle}</h2>
+          <p role="status">{saved === false ? "브라우저에 완료 기록과 카드를 저장하지 못했습니다."
+            : saved ? "학습 카드가 도감에 등록되었습니다." : "완료 기록과 학습 카드를 저장하는 중입니다."}</p>
+        </section>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onRetry}>다시 체험하기</Button>
+          <Button variant="ghost" onClick={() => navigate("/dashboard")}>다른 에피소드 체험하기</Button>
+          <Button variant="ghost" onClick={() => navigate("/collection")}>학습 카드 도감</Button>
+          <Button variant="ghost" onClick={downloadRun}>익명 기록 JSON 내보내기</Button>
         </div>
-        <p className="text-slate-100 whitespace-pre-line">
-          {scene.incidentSummary}
-        </p>
-
-        <div>
-          <p className="text-slate-400 mb-2">{scene.whyFooledLabel ?? "왜 속았을까요?"}</p>
-          <ul className="flex flex-col gap-1">
-            {scene.whyFooled.map((reason, i) => (
-              <li key={i} className="text-slate-300">
-                • {reason}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <p className="text-slate-400 mb-2">다음부터는</p>
-          <ul className="flex flex-col gap-1">
-            {scene.tips.map((tip, i) => (
-              <li key={i} className="text-cyan-300">
-                ✓ {tip}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {scene.hypotheticalDamage && scene.hypotheticalDamage.length > 0 && (
-          <div className="flex flex-col gap-3">
-            <Button
-              variant="ghost"
-              onClick={() => setShowHypothetical((v) => !v)}
-            >
-              {showHypothetical ? "닫기" : "만약 신고하지 않았다면?"}
-            </Button>
-            {showHypothetical && (
-              <div className="bg-red-950/30 border border-red-900 rounded-xl p-4 flex flex-col gap-2">
-                <p className="text-red-300 text-sm mb-1">
-                  링크를 눌러 정보를 입력했다면 이런 피해를 입었을 수 있어요:
-                </p>
-                {scene.hypotheticalDamage.map((line, i) => (
-                  <p key={i} className="text-slate-300 text-sm">
-                    • {line}
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        <Button className="self-center mt-4" onClick={() => navigate("/")}>
-          처음으로
-        </Button>
       </div>
     </Screen>
   );

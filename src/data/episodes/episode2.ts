@@ -4,15 +4,11 @@ const episode2: Episode = {
   id: "ep2",
   title: "택배 배송조회 스미싱",
   startSceneId: "sms-arrive",
-  initialState: {
-    damaged: false,
-    reported: false,
-  },
-  evidence: [
-    { id: "wrong_sender_number", label: "발신번호가 공식 택배사 안내와 다름" },
-    { id: "fake_url", label: "정식 도메인이 아닌 배송조회 링크" },
-    { id: "personal_info_request", label: "과도한 개인정보(주소·전화번호) 요구" },
+  recommendedActions: [
+    { actionId: "check-sender", label: "발신 번호 확인", timing: "before_damage" },
+    { actionId: "change-password", label: "피해 직후 계정 보호 조치", timing: "after_damage", whenDamage: "personalInfo" },
   ],
+  recoveryRequirements: { personalInfo: ["change-password"] },
   scenes: [
     {
       id: "sms-arrive",
@@ -27,12 +23,10 @@ const episode2: Episode = {
         },
         {
           type: "link",
+          id: "open-suspicious-link",
           value: "http://delivery-check.kr",
           goTo: "fakesite",
-          effects: {
-            evidenceGained: ["fake_url", "personal_info_request"],
-            footprint: { id: "visited-fakesite", label: "가짜 사이트 방문 (delivery-check.kr)" },
-          },
+          effects: { riskEntered: true },
         },
       ],
       options: [
@@ -40,10 +34,6 @@ const episode2: Episode = {
           id: "check-sender",
           text: "보낸 번호 확인",
           goTo: "sender-check",
-          effects: {
-            evidenceGained: ["wrong_sender_number"],
-            footprint: { id: "checked-sender", label: "발신번호 확인" },
-          },
         },
         { id: "delete", text: "삭제하기", goTo: "dtrc-safe" },
       ],
@@ -61,7 +51,7 @@ const episode2: Episode = {
       ],
       options: [
         { id: "block", text: "차단", goTo: "dtrc-safe" },
-        { id: "report", text: "신고", goTo: "dtrc-safe" },
+        { id: "report", text: "신고 화면 열기", goTo: "dtrc-safe" },
       ],
     },
     {
@@ -70,14 +60,14 @@ const episode2: Episode = {
       domain: "delivery-check.kr",
       headline: "배송을 계속하려면 본인 확인이 필요합니다",
       fields: [
-        { label: "이름", placeholder: "예: 홍길동" },
-        { label: "전화번호", placeholder: "숫자만 입력" },
-        { label: "주소", placeholder: "예: 서울시 ..." },
+        { label: "이름", sample: "한지민 (가상 인물)" },
+        { label: "전화번호", sample: "010-••••-0427" },
+        { label: "주소", sample: "새봄시 연습로 ·•• (가상 주소)" },
       ],
+      submitActionId: "submit-personal-info",
       submitGoTo: "damage",
       submitEffects: {
-        stateChanges: [{ type: "set", key: "damaged", value: true }],
-        footprint: { id: "submitted-info", label: "개인정보 입력 (delivery-check.kr)" },
+        damage: ["personalInfo"],
       },
       backGoTo: "sms-arrive",
     },
@@ -102,6 +92,7 @@ const episode2: Episode = {
         },
       ],
       goTo: "judge-quiz",
+      finishGoTo: "ending",
     },
     {
       id: "judge-quiz",
@@ -118,9 +109,10 @@ const episode2: Episode = {
         },
         {
           id: "change-password",
-          text: "③ 비밀번호 변경 및 신고한다",
+          text: "③ 비밀번호를 변경한다",
           correct: true,
           goTo: "dtrc-recovered",
+          effects: { recovery: ["change-password"] },
         },
         {
           id: "delete-only",
@@ -140,10 +132,7 @@ const episode2: Episode = {
         { label: "중고거래 사기", description: "중고거래 플랫폼에서 발생하는 사기" },
       ],
       goTo: "ending",
-      reportEffects: {
-        stateChanges: [{ type: "set", key: "reported", value: true }],
-        footprint: { id: "reported", label: "DTRC에 신고함" },
-      },
+      finishGoTo: "ending",
     },
     {
       id: "dtrc-recovered",
@@ -154,12 +143,8 @@ const episode2: Episode = {
         { label: "피싱", description: "이메일을 이용해 개인정보나 금전을 노리는 사기" },
         { label: "중고거래 사기", description: "중고거래 플랫폼에서 발생하는 사기" },
       ],
-      damageTypes: ["개인정보 입력", "의심 링크 접속"],
       goTo: "ending",
-      reportEffects: {
-        stateChanges: [{ type: "set", key: "reported", value: true }],
-        footprint: { id: "reported", label: "DTRC에 신고함" },
-      },
+      finishGoTo: "ending",
     },
     {
       id: "ending",
@@ -169,12 +154,10 @@ const episode2: Episode = {
   endings: [
     {
       id: "safe",
-      title: "안전한 대응",
+      title: "피해 예방",
+      result: "prevented",
       priority: 1,
-      conditions: [
-        { key: "damaged", op: "eq", value: false },
-        { key: "reported", op: "eq", value: true },
-      ],
+      conditions: [],
       incidentSummary:
         '이번 사고는 "택배 배송 지연"을 미끼로 한\n스미싱 문자였습니다.',
       whyFooled: [
@@ -196,11 +179,9 @@ const episode2: Episode = {
     {
       id: "recovered",
       title: "피해 복구 대응",
+      result: "contained",
       priority: 2,
-      conditions: [
-        { key: "damaged", op: "eq", value: true },
-        { key: "reported", op: "eq", value: true },
-      ],
+      conditions: [],
       incidentSummary:
         '이번 사고는 "택배 배송 지연"을 미끼로 한\n스미싱 문자였습니다.',
       whyFooled: [
@@ -213,6 +194,35 @@ const episode2: Episode = {
         "택배사는 문자 링크로 개인정보를 요구하지 않음",
         "의심스러운 문자는 신고",
       ],
+    },
+    {
+      id: "interrupted",
+      title: "피해 발생 전 중단",
+      result: "interrupted",
+      priority: 3,
+      conditions: [],
+      incidentSummary: "의심스러운 경로에 들어갔지만 피해 발생 전에 중단했습니다.",
+      whyFooled: [],
+      tips: ["안내된 링크에서 벗어나 공식 경로로 확인하세요."],
+    },
+    {
+      id: "unresolved",
+      title: "추가 대응이 필요합니다",
+      result: "unresolved",
+      priority: 4,
+      conditions: [],
+      incidentSummary: "피해 이후 필요한 대응이 남아 있습니다.",
+      whyFooled: [],
+      tips: ["결과에 표시된 피해와 대응 수칙을 확인하세요."],
+    },
+    {
+      id: "fallback",
+      title: "체험 완료",
+      priority: 99,
+      conditions: [],
+      incidentSummary: "체험을 마쳤습니다.",
+      whyFooled: [],
+      tips: ["의심스러운 안내는 공식 경로로 확인하세요."],
     },
   ],
   learningCard: {

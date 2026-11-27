@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { episodeCatalog } from "../data/episodeCatalog";
+import { loadProgress } from "../storage/storage";
 import { tips } from "../data/tips";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
@@ -29,11 +30,12 @@ function Dashboard() {
   }, []);
 
   const selected = episodeCatalog[selectedIndex];
+  const [progress] = useState(loadProgress);
 
   return (
     <Screen>
       <div className="flex flex-col gap-10">
-        <div className="text-center relative">
+        <div className="text-center relative pt-9 sm:pt-0">
           <button
             onClick={() => navigate("/collection")}
             className="absolute right-0 top-0 text-xs px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:border-slate-600 cursor-pointer"
@@ -55,32 +57,36 @@ function Dashboard() {
             <button
               onClick={() => setSelectedIndex((i) => Math.max(0, i - 1))}
               disabled={selectedIndex === 0}
-              className="text-slate-400 text-2xl px-2 disabled:opacity-20 cursor-pointer disabled:cursor-default"
+              className="hidden sm:block text-slate-400 text-2xl px-2 disabled:opacity-20 cursor-pointer disabled:cursor-default"
             >
               ◀
             </button>
 
-            <div className="flex gap-4">
+            <div className="grid w-full min-w-0 grid-cols-2 gap-3 sm:w-auto sm:grid-cols-4 sm:gap-4">
               {episodeCatalog.map((entry, index) => {
                 const isSelected = index === selectedIndex;
                 return (
                   <button
                     key={entry.id}
                     onClick={() => setSelectedIndex(index)}
-                    className={`flex flex-col items-center gap-2 w-28 py-6 rounded-xl border cursor-pointer transition-all ${
+                    aria-pressed={isSelected}
+                    className={`flex flex-col items-center gap-2 min-w-0 w-full px-2 py-4 sm:w-28 sm:py-6 rounded-xl border cursor-pointer transition-all ${
                       isSelected
                         ? "border-cyan-500 bg-cyan-950/30"
                         : "border-slate-800 bg-slate-900"
-                    } ${entry.locked ? "opacity-50" : ""}`}
+                    } ${!entry.episode ? "opacity-50" : ""}`}
                   >
                     <span className="text-3xl">{entry.icon}</span>
-                    <span className="text-slate-100 text-sm font-bold">
+                    <span className="text-slate-100 break-keep text-sm font-bold">
                       {entry.title}
                     </span>
                     <span className="text-amber-400 text-xs">
                       {stars(entry.difficulty)}
                     </span>
-                    {entry.locked && (
+                    {progress.runs.some((run) => run.episodeId === entry.id) && (
+                      <span className="text-cyan-300 text-xs">체험 완료</span>
+                    )}
+                    {!entry.episode && (
                       <span className="text-slate-500 text-xs">준비중</span>
                     )}
                   </button>
@@ -93,14 +99,14 @@ function Dashboard() {
                 setSelectedIndex((i) => Math.min(episodeCatalog.length - 1, i + 1))
               }
               disabled={selectedIndex === episodeCatalog.length - 1}
-              className="text-slate-400 text-2xl px-2 disabled:opacity-20 cursor-pointer disabled:cursor-default"
+              className="hidden sm:block text-slate-400 text-2xl px-2 disabled:opacity-20 cursor-pointer disabled:cursor-default"
             >
               ▶
             </button>
           </div>
 
           <div className="flex justify-center mt-2">
-            {selected.locked ? (
+            {!selected.episode ? (
               <Button variant="ghost" className="opacity-50 cursor-default">
                 준비중입니다
               </Button>

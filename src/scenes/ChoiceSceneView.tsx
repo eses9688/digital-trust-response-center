@@ -4,7 +4,7 @@ import { channelMeta } from "./channelMeta";
 
 type Props = {
   scene: ChoiceScene;
-  onAdvance: (nextSceneId: string) => void;
+  onAdvance: (actionId: string) => void;
 };
 
 function ChoiceSceneView({ scene, onAdvance }: Props) {
@@ -23,7 +23,7 @@ function ChoiceSceneView({ scene, onAdvance }: Props) {
               segment.type === "link" ? (
                 <button
                   key={i}
-                  onClick={() => onAdvance(segment.goTo)}
+                  onClick={() => onAdvance(segment.id)}
                   className="text-cyan-400 underline underline-offset-2 cursor-pointer"
                 >
                   {segment.value}
@@ -39,7 +39,7 @@ function ChoiceSceneView({ scene, onAdvance }: Props) {
             {scene.options.map((option) => (
               <button
                 key={option.id}
-                onClick={() => onAdvance(option.goTo)}
+                onClick={() => onAdvance(option.id)}
                 className="text-left px-5 py-3 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 hover:border-slate-600 cursor-pointer transition-all"
               >
                 {option.text}

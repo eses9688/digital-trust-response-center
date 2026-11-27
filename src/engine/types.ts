@@ -1,25 +1,59 @@
-export type GameState = Record<string, number | boolean>;
+export const damageLabels = {
+  personalInfo: "개인정보 노출",
+  credentials: "인증정보 노출",
+  paymentInfo: "결제정보 노출",
+  financialLoss: "금전 피해",
+  maliciousApp: "악성 앱 설치",
+  accountTakeover: "계정 탈취",
+} as const;
 
-export type StateChange =
-  | { type: "set"; key: string; value: number | boolean }
-  | { type: "increment"; key: string; amount: number };
+export type DamageType = keyof typeof damageLabels;
+export type ResultType = "prevented" | "interrupted" | "contained" | "unresolved";
+export type EpisodeState = Record<string, number | boolean>;
 
-export type FootprintEntry = {
-  id: string;
-  label: string;
-  atMinute: number;
+export type GameState = {
+  riskEntered: boolean;
+  damage: DamageType[];
+  recovery: string[];
+  contained: boolean;
+  reportType: string | null;
+  completed: boolean;
+  episode: EpisodeState;
 };
 
 export type Effects = {
-  stateChanges?: StateChange[];
-  evidenceGained?: string[];
+  riskEntered?: true;
+  damage?: DamageType[];
+  recovery?: string[];
   timeCost?: number;
-  footprint?: { id: string; label: string };
+  episode?: EpisodeState;
 };
 
-export type EvidenceDef = {
+export type SceneAction = {
   id: string;
   label: string;
+  goTo?: string;
+  effects?: Effects;
+  reportType?: string;
+  whenDamage?: DamageType;
+  unavailableWhen?: string;
+};
+
+export type UserAction = {
+  actionId: string;
+  sceneId: string;
+  sequence: number;
+  elapsedTime: number;
+  timing: "before_damage" | "after_damage";
+  label: string;
+  reportType?: string;
+};
+
+export type RecommendedAction = {
+  actionId: string;
+  label: string;
+  timing?: UserAction["timing"];
+  whenDamage?: DamageType;
 };
 
 export type EndingCondition = {
@@ -32,19 +66,33 @@ export type EndingDef = {
   id: string;
   title: string;
   priority: number;
+  result?: ResultType;
   conditions: EndingCondition[];
   incidentSummary: string;
   whyFooledLabel?: string;
   whyFooled: string[];
+  damageExplanation?: Partial<Record<DamageType, string>>;
   tips: string[];
   hypotheticalDamage?: string[];
 };
-
-export type Rank = "S" | "A" | "B" | "C";
 
 export type TimeEventDef = {
   id: string;
   checkAtSceneId: string;
   minElapsed: number;
   insertSceneId: string;
+};
+
+export type CompletedRun = {
+  runId: string;
+  episodeId: string;
+  endingId: string;
+  result: ResultType;
+  damage: DamageType[];
+  recovery: string[];
+  contained: boolean;
+  reported: boolean;
+  reportType: string | null;
+  actions: UserAction[];
+  durationMs: number;
 };

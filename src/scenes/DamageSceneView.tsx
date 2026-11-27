@@ -8,7 +8,7 @@ const STEP_DELAY_MS = 900;
 
 type Props = {
   scene: DamageScene;
-  onAdvance: (nextSceneId: string) => void;
+  onAdvance: (actionId: string) => void;
 };
 
 function DamageSceneView({ scene, onAdvance }: Props) {
@@ -39,9 +39,12 @@ function DamageSceneView({ scene, onAdvance }: Props) {
           );
         })}
         {allShown && (
-          <Button className="self-center mt-4" onClick={() => onAdvance(scene.goTo)}>
+          <Button className="self-center mt-4" onClick={() => onAdvance("view-damage")}>
             다음
           </Button>
+        )}
+        {allShown && scene.finishGoTo && (
+          <Button variant="ghost" onClick={() => onAdvance("finish-unreported")}>신고 없이 체험 마치기</Button>
         )}
       </div>
     </Screen>

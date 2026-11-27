@@ -4,18 +4,15 @@ import Screen from "../components/Screen";
 
 type Props = {
   scene: QuizScene;
-  onAdvance: (nextSceneId: string) => void;
+  onAdvance: (actionId: string) => void;
 };
 
 function QuizSceneView({ scene, onAdvance }: Props) {
   const [showFeedback, setShowFeedback] = useState(false);
 
   function handlePick(option: QuizScene["options"][number]) {
-    if (option.correct) {
-      onAdvance(option.goTo);
-    } else {
-      setShowFeedback(true);
-    }
+    onAdvance(option.id);
+    if (!option.correct) setShowFeedback(true);
   }
 
   return (

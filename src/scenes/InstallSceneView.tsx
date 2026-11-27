@@ -8,7 +8,7 @@ const STEP = 8;
 
 type Props = {
   scene: InstallScene;
-  onAdvance: (nextSceneId: string) => void;
+  onAdvance: (actionId: string) => void;
 };
 
 function InstallSceneView({ scene, onAdvance }: Props) {
@@ -43,7 +43,7 @@ function InstallSceneView({ scene, onAdvance }: Props) {
         <p className="text-slate-500 text-xs">{progress}%</p>
 
         {done && (
-          <Button className="mt-2" onClick={() => onAdvance(scene.goTo)}>
+          <Button className="mt-2" onClick={() => onAdvance("installation-complete")}>
             다음
           </Button>
         )}

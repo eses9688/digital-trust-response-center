@@ -10,14 +10,14 @@ type Props = {
 function Screen({ children, monitor, topBar, overlay }: Props) {
   if (monitor) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-200 flex flex-col items-center justify-center px-6 py-10 gap-2">
-        <div className="relative w-full max-w-3xl aspect-[16/9] rounded-2xl border-[10px] border-slate-800 bg-slate-950 shadow-2xl shadow-black/50 overflow-hidden flex flex-col">
+      <div className="min-h-screen bg-slate-950 text-slate-200 flex flex-col items-center justify-center px-3 pt-5 pb-20 gap-2 sm:px-6 sm:py-10">
+        <div className="relative w-full max-w-3xl h-[70dvh] min-h-72 rounded-2xl border-[6px] sm:h-auto sm:min-h-0 sm:aspect-video sm:border-[10px] border-slate-800 bg-slate-950 shadow-2xl shadow-black/50 overflow-hidden flex flex-col">
           {topBar && (
-            <div className="flex-shrink-0 bg-slate-950/95 border-b border-slate-800 px-4 py-2 flex items-center justify-between">
+            <div className="flex-shrink-0 bg-slate-950/95 border-b border-slate-800 px-2 sm:px-4 py-1 sm:py-2 flex items-center justify-between">
               {topBar}
             </div>
           )}
-          <div className="flex-1 overflow-y-auto p-8">{children}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-8">{children}</div>
           {overlay}
         </div>
         <div className="w-28 h-4 bg-slate-800 rounded-b-lg" />
@@ -28,7 +28,7 @@ function Screen({ children, monitor, topBar, overlay }: Props) {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200 flex justify-center">
-      <div className="w-full max-w-2xl px-6 py-10">{children}</div>
+      <div className="w-full min-w-0 max-w-2xl px-4 pt-8 pb-24 sm:px-6 sm:py-10">{children}</div>
     </div>
   );
 }

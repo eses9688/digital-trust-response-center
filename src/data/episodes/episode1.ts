@@ -1,63 +1,97 @@
-import type { Episode } from "../../types/types";
+import type { Episode, InboxEmail, ReadingScene } from "../../types/types";
+
+const normalMail = [
+  {
+    id: "campus", sender: "새봄대학교 학사팀", address: "academic@saebom.example",
+    subject: "[학사 안내] 수강 정정 기간", date: "오늘 09:00",
+    message: "다음 주 월요일 오전 9시부터 수강 정정이 시작됩니다. 세부 일정은 학생 포털 학사 공지에서 확인해주세요.",
+  },
+  {
+    id: "order", sender: "놋데몰 주문센터", address: "orders@notdemall.co.kr",
+    subject: "[주문 안내] 주문한 텀블러가 발송되었습니다", date: "오늘 08:51",
+    message: "주문하신 스테인리스 텀블러가 발송되었습니다. 배송 현황은 공식 쇼핑몰의 주문 내역에서 확인할 수 있습니다.",
+  },
+  {
+    id: "project", sender: "정하람", address: "haram@saebom.example",
+    subject: "조별 발표 자료 정리했어", date: "어제 18:30",
+    message: "출처 목록이랑 발표 순서를 정리했어. 내일 점심 먹고 학생회관에서 슬라이드 순서 맞춰 보자!",
+  },
+  {
+    id: "library", sender: "새봄대학교 도서관", address: "library@saebom.example",
+    subject: "[도서관] 대출 도서 반납 예정", date: "어제 14:20",
+    message: "대출한 '디지털 사회의 이해'가 금요일 반납 예정입니다. 연장은 도서관 앱의 대출 현황에서 확인해주세요.",
+  },
+];
+
+const normalInbox: InboxEmail[] = normalMail.map((mail) => ({
+  id: mail.id, sender: mail.sender, subject: mail.subject, preview: mail.message,
+  date: mail.date, goTo: `reading-${mail.id}`,
+}));
+
+const normalScenes: ReadingScene[] = normalMail.map((mail) => ({
+  id: `reading-${mail.id}`, kind: "reading", mailId: mail.id,
+  sender: mail.sender, senderAddress: mail.address, subject: mail.subject,
+  date: mail.date, body: [{ type: "text", value: mail.message }], backTo: "inbox",
+}));
 
 const episode1: Episode = {
   id: "ep1",
   title: "새 메일이 도착했습니다",
-  introNotice: "어떤 정보도 외부로 전송되지 않습니다. 평소처럼 사용해보세요.",
-  showProgressHud: false,
-  showRank: false,
+  introNotice: "가상 PC에서 메일과 인터넷을 살펴보세요. 언제든 체험을 마칠 수 있습니다.",
   startSceneId: "desktop",
   hubSceneId: "desktop",
-  initialState: {
-    visitedFakeSite: false,
-    personalInfoLeaked: false,
-    paymentInfoLeaked: false,
-    moneyLost: 0,
-    reported: false,
-    damaged: false,
-    recovered: false,
-  },
-  evidence: [
-    { id: "suspicious_sender", label: "공식 주소와 다른 발신자 주소" },
-    { id: "suspicious_url", label: "공식 주소와 다른 경품 수령 링크" },
-    { id: "personal_info_request", label: "경품 수령을 핑계로 한 개인정보 요구" },
-    { id: "urgency_pressure", label: "당첨 취소를 내세운 시간 압박" },
-    { id: "no_official_event", label: "공식 사이트에 없는 당첨 행사" },
-    { id: "domain_lookup_warning", label: "검색 결과에 나타난 위험 경고" },
+  recommendedActions: [
+    { actionId: "check-sender", label: "메일의 실제 발신자 주소 확인", timing: "before_damage" },
+    { actionId: "page:official", label: "공식 사이트에서 행사 확인", timing: "before_damage" },
+    { actionId: "check-mobile-billing", label: "통신사 공식 경로에서 소액결제 내역 확인", timing: "after_damage", whenDamage: "personalInfo" },
+    { actionId: "call-card", label: "카드사에 부정 사용을 알리고 카드 이용 정지 요청", timing: "after_damage", whenDamage: "paymentInfo" },
   ],
+  recoveryRequirements: {
+    personalInfo: ["check-mobile-billing"],
+    paymentInfo: ["call-card"],
+    financialLoss: ["call-card"],
+  },
+  initialState: { moneyLost: 0 },
   scenes: [
     {
       id: "desktop",
       kind: "desktop",
       notificationText: "📧 새 메일이 도착했습니다",
       notificationGoTo: "inbox",
+      finishGoTo: "ending",
       apps: [
-        { icon: "📧", label: "메일", goTo: "inbox" },
-        { icon: "🌐", label: "인터넷", goTo: "browser" },
+        { id: "open-mail", icon: "📧", label: "메일", goTo: "inbox" },
+        { id: "open-browser", icon: "🌐", label: "인터넷", goTo: "browser" },
       ],
     },
     {
       id: "inbox",
       kind: "inbox",
       emails: [
+        normalInbox[0],
         {
           id: "mail-1",
           sender: "놋데몰 이벤트팀",
           subject: "[당첨 안내] 고객 감사 경품에 당첨되셨습니다",
           preview: "20만원 상당의 경품 배송지를 확인해주세요...",
+          date: "오늘 08:57",
           goTo: "reading",
-          effects: { evidenceGained: ["urgency_pressure"], timeCost: 1 },
+          effects: { timeCost: 1 },
         },
+        ...normalInbox.slice(1),
       ],
     },
+    ...normalScenes,
     {
       id: "reading",
       kind: "reading",
-      sender: "놋데몰 이벤트팀 <event@notdemall-notice.com>",
+      mailId: "mail-1",
+      sender: "놋데몰 이벤트팀",
       subject: "[당첨 안내] 고객 감사 경품에 당첨되셨습니다",
       date: "방금 전",
       backTo: "inbox",
       reportGoTo: "dtrc-safe",
+      finishGoTo: "ending",
       body: [
         {
           type: "text",
@@ -65,24 +99,22 @@ const episode1: Episode = {
         },
         {
           type: "link",
+          id: "open-suspicious-link",
           value: "[경품 배송지 확인]",
           goTo: "fakesite",
           effects: {
-            stateChanges: [{ type: "set", key: "visitedFakeSite", value: true }],
-            evidenceGained: ["suspicious_url", "personal_info_request"],
+            riskEntered: true,
             timeCost: 1,
-            footprint: { id: "visited-fakesite", label: "메일의 경품 수령 링크를 열어봄" },
           },
         },
         { type: "text", value: "\n\n" },
         {
           type: "link",
+          id: "check-sender",
           value: "보낸 사람의 자세한 주소 보기",
           goTo: "sender-check",
           effects: {
-            evidenceGained: ["suspicious_sender"],
             timeCost: 1,
-            footprint: { id: "checked-sender", label: "발신자 주소를 확인함" },
           },
         },
         { type: "text", value: "\n\n※ 오늘 안에 정보를 확인하지 않으면 당첨이 취소됩니다." },
@@ -93,7 +125,7 @@ const episode1: Episode = {
       kind: "choice",
       channel: "email",
       sender: "보낸 사람 정보",
-      body: [{ type: "text", value: "표시 이름: 놋데몰 이벤트팀\n실제 주소: event@notdemall-notice.com\n\n표시 이름은 누구나 비슷하게 만들 수 있습니다. 실제 주소는 놋데몰 공식 주소와 다릅니다." }],
+      body: [{ type: "text", value: "표시 이름: 놋데몰 이벤트팀\n실제 주소: event@notdemall-notice.com\n\n수신: 지민 <jimin@saebom.example>" }],
       options: [
         { id: "back", text: "메일로 돌아가기", goTo: "reading" },
         { id: "check-official", text: "인터넷에서 공식 행사를 확인하기", goTo: "browser" },
@@ -106,12 +138,14 @@ const episode1: Episode = {
       suggestedQueries: ["놋데몰 공식 사이트", "notdemall-notice.com"],
       results: {
         "놋데몰 공식 사이트": {
-          items: [{ title: "놋데몰 공식 홈페이지", url: "notdemall.co.kr", snippet: "놋데몰 공식 온라인 스토어입니다. 현재 진행 중인 행사는 여름 세일이며 경품 당첨 안내는 없습니다.", targetPageId: "official" }],
-          effects: { evidenceGained: ["no_official_event"], timeCost: 2, footprint: { id: "search-official", label: "공식 사이트를 직접 검색함" } },
+          actionId: "search-official",
+          items: [{ title: "놋데몰 공식 홈페이지", url: "notdemall.co.kr", snippet: "상품 검색, 주문 내역, 공지사항, 진행 중인 이벤트를 확인할 수 있는 온라인 스토어입니다.", targetPageId: "official" }],
+          effects: { timeCost: 2 },
         },
         "notdemall-notice.com": {
-          items: [{ title: "안전하지 않은 주소일 수 있습니다", url: "notdemall-notice.com", snippet: "최근 만들어진 주소이며 놋데몰 공식 주소와 다릅니다. 개인정보 입력에 주의하세요.", targetPageId: "domain-info" }],
-          effects: { evidenceGained: ["domain_lookup_warning"], timeCost: 2, footprint: { id: "search-domain", label: "메일 속 주소를 검색함" } },
+          actionId: "search-domain",
+          items: [{ title: "도메인 등록 정보 조회", url: "notdemall-notice.com", snippet: "등록일, 운영자 공개 여부 등 등록 정보를 확인할 수 있습니다.", targetPageId: "domain-info" }],
+          effects: { timeCost: 2 },
         },
       },
       pages: {
@@ -119,14 +153,13 @@ const episode1: Episode = {
           id: "official",
           url: "notdemall.co.kr",
           title: "놋데몰 공식 홈페이지",
-          body: [{ type: "text", value: "현재 진행 중인 행사\n\n여름 세일 20%\n\n고객 감사 경품 당첨 행사는 진행하고 있지 않습니다. 당사를 사칭한 메일에 주의해주세요." }],
-          effects: { footprint: { id: "visited-official", label: "공식 홈페이지에서 행사 여부를 확인함" } },
+          body: [{ type: "text", value: "공지사항\n• 배송 일정 안내\n• 고객센터 이메일: help@notdemall.co.kr\n\n진행 중인 이벤트\n• 여름 세일 20%\n• 리뷰 적립금 이벤트\n\n종료된 이벤트\n• 신학기 문구 할인" }],
         },
         "domain-info": {
           id: "domain-info",
           url: "address-check.example/notdemall-notice.com",
           title: "인터넷 주소 정보",
-          body: [{ type: "text", value: "주소: notdemall-notice.com\n만들어진 날짜: 3일 전\n운영자 정보: 공개되지 않음\n\n공식 사이트 주소는 notdemall.co.kr입니다." }],
+          body: [{ type: "text", value: "주소: notdemall-notice.com\n만들어진 날짜: 3일 전\n운영자 정보: 공개되지 않음" }],
         },
       },
     },
@@ -136,18 +169,17 @@ const episode1: Episode = {
       domain: "notdemall-notice.com",
       headline: "경품 배송지를 확인해주세요",
       fields: [
-        { label: "받는 사람", placeholder: "예: 홍길동" },
-        { label: "휴대폰 번호", placeholder: "숫자만 입력", verify: true },
-        { label: "배송 주소", placeholder: "경품을 받을 주소" },
+        { label: "받는 사람", sample: "한지민 (가상 인물)" },
+        { label: "휴대폰 번호", sample: "010-••••-0427" },
+        { label: "배송 주소", sample: "새봄시 연습로 ·•• (가상 주소)" },
       ],
       submitGoTo: "delivery-fee-lure",
+      submitActionId: "submit-personal-info",
+      submitLabel: "모의 배송지 정보 제출",
+      backLabel: "배송지 제출 전 돌아가기",
       submitEffects: {
-        stateChanges: [
-          { type: "set", key: "personalInfoLeaked", value: true },
-          { type: "set", key: "damaged", value: true },
-        ],
+        damage: ["personalInfo"],
         timeCost: 2,
-        footprint: { id: "leaked-info", label: "가짜 사이트에 개인정보를 입력함" },
       },
       backGoTo: "reading",
     },
@@ -158,8 +190,8 @@ const episode1: Episode = {
       sender: "놋데몰 경품 배송",
       body: [{ type: "text", value: "배송지 확인이 완료되었습니다.\n\n경품 발송을 위해 배송비 1,000원을 결제해주세요. 결제하지 않으면 접수가 취소됩니다." }],
       options: [
-        { id: "pay", text: "배송비 1,000원 결제하기", goTo: "payment-site" },
-        { id: "stop", text: "수상해서 여기서 중단하기", goTo: "response" },
+        { id: "pay", text: "추가 배송비 요청 확인", goTo: "payment-site" },
+        { id: "stop", text: "결제 중단", goTo: "response" },
       ],
     },
     {
@@ -168,18 +200,18 @@ const episode1: Episode = {
       domain: "pay.notdemall-notice.com",
       headline: "배송비 1,000원 결제",
       fields: [
-        { label: "카드번호", placeholder: "카드번호 16자리" },
-        { label: "유효기간", placeholder: "MM/YY" },
-        { label: "생년월일", placeholder: "생년월일 6자리" },
+        { label: "카드번호", sample: "•••• •••• •••• 0427" },
+        { label: "유효기간", sample: "••/••" },
+        { label: "생년월일", sample: "••••••" },
       ],
       submitGoTo: "damage",
+      submitActionId: "submit-payment-info",
+      submitLabel: "모의 결제정보 제출",
+      backLabel: "결제 중단",
       submitEffects: {
-        stateChanges: [
-          { type: "set", key: "paymentInfoLeaked", value: true },
-          { type: "set", key: "moneyLost", value: 500000 },
-        ],
+        damage: ["paymentInfo", "financialLoss"],
+        episode: { moneyLost: 500000 },
         timeCost: 2,
-        footprint: { id: "leaked-payment", label: "가짜 결제창에 카드정보를 입력함" },
       },
       backGoTo: "response",
     },
@@ -188,7 +220,6 @@ const episode1: Episode = {
       kind: "damage",
       events: [
         { channel: "sms", sender: "카드사", text: "해외 온라인 결제 500,000원이 승인되었습니다." },
-        { channel: "email", sender: "계정 보안", text: "새로운 기기에서 로그인을 시도했습니다." },
         { channel: "sms", sender: "알 수 없는 번호", text: "고객님의 개인정보를 확인했습니다. 추가 인증이 필요합니다." },
       ],
       goTo: "response",
@@ -197,15 +228,28 @@ const episode1: Episode = {
       id: "response",
       kind: "response",
       actions: [
-        { id: "call-card", label: "카드사에 연락해 결제 차단하기" },
-        { id: "change-password", label: "같거나 비슷한 비밀번호 변경하기" },
-        { id: "warn-family", label: "가족에게 피해 사실을 알리고 추가 연락 주의시키기" },
+        {
+          id: "check-mobile-billing", label: "통신사 소액결제 내역 확인", whenDamage: "personalInfo",
+          simulation: {
+            title: "가상 통신사 · 소액결제 내역",
+            description: "이번 달 소액결제 내역: 없음. 의심 거래가 보이면 공식 고객센터에 문의할 수 있습니다.",
+            confirmLabel: "소액결제 내역 확인 완료",
+            completedLabel: "모의 소액결제 내역을 확인했습니다.",
+          },
+        },
+        {
+          id: "call-card", label: "카드사에 연락하고 카드 이용 정지", whenDamage: "paymentInfo",
+          simulation: {
+            title: "가상 카드사 · 부정 사용 대응",
+            description: "해외 온라인 결제 500,000원이 표시됩니다. 본인이 이용하지 않은 거래라면 카드사에 알리고 추가 결제를 막을 수 있습니다.",
+            confirmLabel: "부정 사용 알리기 및 모의 카드 정지",
+            completedLabel: "모의 카드 이용을 정지했습니다. 이미 발생한 결제는 별도 확인이 필요합니다.",
+          },
+        },
+        { id: "warn-family", label: "가족에게 후속 연락 주의 알리기", whenDamage: "personalInfo" },
       ],
       goTo: "dtrc-damaged",
-      completionEffects: {
-        stateChanges: [{ type: "set", key: "recovered", value: true }],
-        footprint: { id: "recovered", label: "피해 확산을 막는 조치를 수행함" },
-      },
+      finishGoTo: "ending",
     },
     {
       id: "dtrc-safe",
@@ -217,7 +261,7 @@ const episode1: Episode = {
         { label: "광고 메일", description: "상품이나 서비스를 홍보하는 메일" },
       ],
       goTo: "ending",
-      reportEffects: { stateChanges: [{ type: "set", key: "reported", value: true }], footprint: { id: "reported", label: "수상한 메일을 신고함" } },
+      finishGoTo: "ending",
     },
     {
       id: "dtrc-damaged",
@@ -228,22 +272,19 @@ const episode1: Episode = {
         { label: "스미싱", description: "문자메시지 속 링크를 이용한 사기" },
         { label: "광고 메일", description: "상품이나 서비스를 홍보하는 메일" },
       ],
-      damageTypes: ["개인정보 입력", "가짜 결제창 또는 수상한 요구 확인"],
       goTo: "ending",
-      reportEffects: { stateChanges: [{ type: "set", key: "reported", value: true }], footprint: { id: "reported", label: "피해 내용을 신고함" } },
+      finishGoTo: "ending",
     },
     { id: "ending", kind: "ending" },
   ],
   endings: [
     {
       id: "prevented",
-      title: "피해 전 확인",
+      title: "피해 예방",
+      result: "prevented",
       priority: 1,
-      conditions: [
-        { key: "visitedFakeSite", op: "eq", value: false },
-        { key: "reported", op: "eq", value: true },
-      ],
-      incidentSummary: "메일 속 링크를 열기 전에 멈추고 확인해 피해를 예방했습니다.",
+      conditions: [],
+      incidentSummary: "메일 속 링크를 열지 않아 피해가 발생하지 않았습니다.",
       whyFooledLabel: "사기범이 노린 것",
       whyFooled: ["뜻밖의 경품으로 기대감을 만들었습니다.", "실제 쇼핑몰과 비슷한 이름과 주소를 사용했습니다.", "오늘 안에 취소된다는 말로 판단을 재촉했습니다."],
       tips: ["메일 속 링크 대신 공식 사이트를 직접 검색하세요.", "표시 이름보다 실제 발신자 주소를 확인하세요.", "시간을 재촉할수록 잠시 멈추고 주변에 물어보세요."],
@@ -252,12 +293,9 @@ const episode1: Episode = {
     {
       id: "stopped",
       title: "입력 전 중단",
+      result: "interrupted",
       priority: 2,
-      conditions: [
-        { key: "visitedFakeSite", op: "eq", value: true },
-        { key: "personalInfoLeaked", op: "eq", value: false },
-        { key: "reported", op: "eq", value: true },
-      ],
+      conditions: [],
       incidentSummary: "메일의 링크를 열었지만 정보를 입력하기 전에 중단해 피해를 막았습니다.",
       whyFooledLabel: "사기범이 노린 것",
       whyFooled: ["경품 수령처럼 자연스러운 절차로 보이게 했습니다.", "처음에는 평범한 배송 정보만 요구했습니다."],
@@ -265,17 +303,32 @@ const episode1: Episode = {
     },
     {
       id: "contained",
-      title: "피해 확산 차단",
+      title: "피해 확산 완화",
+      result: "contained",
       priority: 3,
-      conditions: [
-        { key: "personalInfoLeaked", op: "eq", value: true },
-        { key: "recovered", op: "eq", value: true },
-        { key: "reported", op: "eq", value: true },
-      ],
-      incidentSummary: "정보를 입력했지만 이후 피해 차단과 신고 절차를 끝까지 수행했습니다.\n이 체험에서 입력한 내용은 실제로 저장되거나 전송되지 않았습니다.",
+      conditions: [],
+      incidentSummary: "정보 노출 이후 필요한 조치를 수행했습니다. 이미 발생한 피해는 이 회차에 남아 있습니다.",
       whyFooledLabel: "어떻게 유도했을까요?",
-      whyFooled: ["평범한 배송 정보부터 요구해 경계심을 낮췄습니다.", "마지막에 소액 배송비를 요구해 카드정보 입력으로 이어지게 했습니다."],
-      tips: ["정보를 입력했다면 숨기지 말고 즉시 금융기관과 가족에게 알리세요.", "같거나 비슷한 비밀번호를 사용한 계정도 함께 변경하세요.", "늦게 알아차려도 빠른 대응으로 추가 피해를 줄일 수 있습니다."],
+      whyFooled: ["평범한 배송 정보부터 요구해 경계심을 낮췄습니다."],
+      damageExplanation: {
+        paymentInfo: "소액 배송비를 내라는 요청으로 결제정보까지 노출됐습니다.",
+        financialLoss: "이 체험에서는 이후 50만 원의 부정 결제가 발생했습니다. 카드 정지는 이미 발생한 결제를 취소하지 않습니다.",
+      },
+      tips: ["연락처를 입력했다면 통신사 공식 경로로 소액결제 내역을 확인하고, 이어지는 인증·결제 요청은 별도로 확인하세요."],
+    },
+    {
+      id: "unresolved",
+      title: "추가 대응이 필요합니다",
+      result: "unresolved",
+      priority: 4,
+      conditions: [],
+      incidentSummary: "정보가 노출되었으며 추가 피해를 줄이기 위한 대응이 남아 있습니다.",
+      whyFooled: ["평범한 경품 배송 절차로 보이도록 꾸몄습니다."],
+      damageExplanation: {
+        paymentInfo: "결제정보가 노출됐습니다. 카드사 공식 경로로 신속히 연락하세요.",
+        financialLoss: "이 체험에서는 50만 원의 부정 결제가 발생했습니다.",
+      },
+      tips: ["노출된 정보에 맞는 대응을 신속히 진행하세요."],
     },
     {
       id: "fallback",
@@ -290,8 +343,8 @@ const episode1: Episode = {
   learningCard: {
     cardTitle: "뜻밖의 당첨 안내를 받았을 때",
     whyDangerous: ["처음에는 평범한 배송 정보만 요구해 경계심을 낮춥니다.", "이후 배송비나 인증을 이유로 결제정보까지 요구할 수 있습니다."],
-    prevention: ["메일 속 링크 대신 업체 이름을 직접 검색해 확인하기", "실제 발신자 주소 확인하기", "정보를 입력했다면 즉시 금융기관에 연락하고 비밀번호 변경하기"],
-    reference: "출처: 한국인터넷진흥원(KISA) 보호나라, 경찰청 사이버수사국",
+    prevention: ["메일 속 링크 대신 업체 이름을 직접 검색해 확인하기", "실제 발신자 주소 확인하기", "연락처를 입력했다면 소액결제 내역 확인하기. 결제정보를 입력했다면 카드사 공식 경로로 연락하기"],
+    reference: "출처: 한국인터넷진흥원(KISA) 피싱 후 모바일 결제 확인 안내, KB국민카드 부정 사용 안내",
   },
 };
 

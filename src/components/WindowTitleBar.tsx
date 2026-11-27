@@ -11,7 +11,7 @@ function WindowTitleBar({ title, onBack, onClose }: Props) {
         {onBack && (
           <button
             onClick={onBack}
-            className="text-slate-400 text-xs cursor-pointer hover:text-slate-200"
+            className="inline-flex min-h-11 items-center px-1 text-slate-300 text-sm sm:min-h-7 sm:text-xs cursor-pointer hover:text-slate-200"
           >
             ◀ 뒤로
           </button>
@@ -21,7 +21,7 @@ function WindowTitleBar({ title, onBack, onClose }: Props) {
       <div className="w-16 flex justify-end">
         <button
           onClick={onClose}
-          className="text-slate-400 text-xs cursor-pointer hover:text-slate-200"
+          className="inline-flex min-h-11 items-center px-1 text-slate-300 text-sm sm:min-h-7 sm:text-xs cursor-pointer hover:text-slate-200"
         >
           ✕ 닫기
         </button>

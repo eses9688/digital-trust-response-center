@@ -1,27 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { episodeCatalog } from "../data/episodeCatalog";
-import episode1 from "../data/episodes/episode1";
-import episode2 from "../data/episodes/episode2";
-import episode3 from "../data/episodes/episode3";
+import { episodeCatalog, getEpisodeEntry } from "../data/episodeCatalog";
 import { loadCollectedCards } from "../storage/storage";
-import type { Episode } from "../types/types";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
-
-const episodes: Record<string, Episode> = {
-  ep1: episode1,
-  ep2: episode2,
-  ep3: episode3,
-};
 
 function Collection() {
   const navigate = useNavigate();
   const [collected] = useState(() => loadCollectedCards());
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const openEpisode = openId ? episodes[openId] : undefined;
-  const collectibleCount = episodeCatalog.filter((e) => !e.locked).length;
+  const openEpisode = openId ? getEpisodeEntry(openId)?.episode : undefined;
+  const collectibleCount = episodeCatalog.filter((e) => e.episode).length;
 
   return (
     <Screen>
@@ -37,14 +27,14 @@ function Collection() {
           <p className="text-cyan-400 text-xs tracking-[0.2em] mb-2">CARD COLLECTION</p>
           <h1 className="text-2xl font-bold text-slate-100 mb-1">학습 카드 도감</h1>
           <p className="text-slate-400 text-sm">
-            수집 <span className="text-cyan-400 font-bold">{collected.length}</span> /{" "}
+            수집 <span className="text-cyan-400 font-bold">{episodeCatalog.filter((entry) => entry.episode && collected.includes(entry.id)).length}</span> /{" "}
             {collectibleCount}
           </p>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {episodeCatalog.map((entry) => {
-            const has = !entry.locked && collected.includes(entry.id);
+            const has = entry.episode && collected.includes(entry.id);
             return (
               <button
                 key={entry.id}
@@ -66,7 +56,7 @@ function Collection() {
                   <>
                     <p className="text-3xl mb-2 opacity-30">❔</p>
                     <p className="text-slate-600 text-sm">
-                      {entry.locked ? "준비중" : "미획득"}
+                      {!entry.episode ? "준비중" : "미획득"}
                     </p>
                   </>
                 )}

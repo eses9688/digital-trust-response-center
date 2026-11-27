@@ -1,60 +1,28 @@
-import { useState } from "react";
 import type { FakeSiteScene } from "../types/types";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
 
-type Props = {
+function FakeSiteSceneView({ scene, onAdvance }: {
   scene: FakeSiteScene;
-  onAdvance: (nextSceneId: string) => void;
-};
-
-function FakeSiteSceneView({ scene, onAdvance }: Props) {
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [verifiedFields, setVerifiedFields] = useState<Record<string, boolean>>({});
-
+  onAdvance: (actionId: string) => void;
+}) {
   return (
     <Screen>
-      <div className="flex flex-col gap-6">
-        <p className="text-amber-400 text-xs">{scene.domain}</p>
-        <p className="text-slate-100 font-bold text-lg">{scene.headline}</p>
-
-        <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-5">
+        <p className="break-all text-xs text-amber-400">{scene.domain}</p>
+        <h1 className="text-lg font-bold text-slate-100">{scene.headline}</h1>
+        <p className="text-sm text-slate-300">가상 프로필의 예시 정보가 표시됩니다. 제출은 체험 안에서만 진행됩니다.</p>
+        <dl className="space-y-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
           {scene.fields.map((field) => (
-            <div key={field.label} className="flex flex-col gap-1">
-              <label className="text-slate-400 text-sm">{field.label}</label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder={field.placeholder}
-                  value={values[field.label] ?? ""}
-                  onChange={(e) =>
-                    setValues((v) => ({ ...v, [field.label]: e.target.value }))
-                  }
-                  className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-4 py-3 text-slate-200 placeholder:text-slate-600 outline-none focus:border-cyan-700"
-                />
-                {field.verify && (
-                  <button
-                    onClick={() =>
-                      setVerifiedFields((v) => ({ ...v, [field.label]: true }))
-                    }
-                    className="px-4 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-sm hover:border-slate-500 cursor-pointer whitespace-nowrap"
-                  >
-                    본인인증
-                  </button>
-                )}
-              </div>
-              {field.verify && verifiedFields[field.label] && (
-                <p className="text-cyan-400 text-sm">✔ 인증되었습니다!</p>
-              )}
+            <div key={field.label}>
+              <dt className="text-sm text-slate-400">{field.label}</dt>
+              <dd className="break-words text-slate-200">{field.sample}</dd>
             </div>
           ))}
-        </div>
-
-        <div className="flex gap-3 justify-center mt-4">
-          <Button variant="ghost" onClick={() => onAdvance(scene.backGoTo)}>
-            뒤로가기
-          </Button>
-          <Button onClick={() => onAdvance(scene.submitGoTo)}>다음</Button>
+        </dl>
+        <div className="flex flex-wrap gap-3">
+          <Button variant="ghost" onClick={() => onAdvance("back")}>{scene.backLabel ?? "뒤로가기"}</Button>
+          <Button onClick={() => onAdvance(scene.submitActionId)}>{scene.submitLabel ?? "모의 정보 제출"}</Button>
         </div>
       </div>
     </Screen>

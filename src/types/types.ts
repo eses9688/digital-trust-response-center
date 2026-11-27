@@ -1,7 +1,8 @@
 import type {
-  GameState,
+  EpisodeState,
+  DamageType,
+  RecommendedAction,
   Effects,
-  EvidenceDef,
   EndingDef,
   TimeEventDef,
 } from "../engine/types";
@@ -9,6 +10,7 @@ import type {
 export type Channel = "email" | "sms" | "call" | "sns" | "app";
 
 export type DesktopApp = {
+  id: string;
   icon: string;
   label: string;
   goTo: string;
@@ -20,6 +22,7 @@ export type DesktopScene = {
   notificationText: string;
   notificationGoTo: string;
   apps: DesktopApp[];
+  finishGoTo?: string;
 };
 
 export type SearchResultItem = {
@@ -31,6 +34,7 @@ export type SearchResultItem = {
 
 export type SearchResultSet = {
   items: SearchResultItem[];
+  actionId: string;
   effects?: Effects;
 };
 
@@ -60,6 +64,7 @@ export type InboxEmail = {
   sender: string;
   subject: string;
   preview: string;
+  date?: string;
   goTo: string;
   effects?: Effects;
 };
@@ -72,7 +77,7 @@ export type InboxScene = {
 
 export type BodySegment =
   | { type: "text"; value: string }
-  | { type: "link"; value: string; goTo: string; effects?: Effects };
+  | { type: "link"; id: string; value: string; goTo: string; effects?: Effects };
 
 export type ReadingScene = {
   id: string;
@@ -81,14 +86,16 @@ export type ReadingScene = {
   subject: string;
   date: string;
   body: BodySegment[];
-  reportGoTo: string;
-  backTo?: string;
+  mailId: string;
+  senderAddress?: string;
+  reportGoTo?: string;
+  finishGoTo?: string;
+  backTo: string;
 };
 
 export type FakeSiteField = {
   label: string;
-  placeholder: string;
-  verify?: boolean;
+  sample: string;
 };
 
 export type FakeSiteScene = {
@@ -98,6 +105,9 @@ export type FakeSiteScene = {
   headline: string;
   fields: FakeSiteField[];
   submitGoTo: string;
+  submitActionId: string;
+  submitLabel?: string;
+  backLabel?: string;
   submitEffects?: Effects;
   backGoTo: string;
   backEffects?: Effects;
@@ -115,6 +125,7 @@ export type DamageScene = {
   events: DamageEvent[];
   goTo: string;
   goToEffects?: Effects;
+  finishGoTo?: string;
 };
 
 export type IncidentType = {
@@ -127,19 +138,8 @@ export type DTRCScene = {
   kind: "dtrc";
   intro: string;
   incidentTypes: IncidentType[];
-  damageTypes?: string[];
   goTo: string;
-  reportEffects?: Effects;
-};
-
-export type SummaryScene = {
-  id: string;
-  kind: "summary";
-  incidentSummary: string;
-  whyFooledLabel?: string;
-  whyFooled: string[];
-  tips: string[];
-  hypotheticalDamage?: string[];
+  finishGoTo: string;
 };
 
 export type ChoiceOption = {
@@ -185,6 +185,8 @@ export type QuizScene = {
 export type ResponseAction = {
   id: string;
   label: string;
+  whenDamage?: DamageType;
+  simulation?: { title: string; description: string; confirmLabel: string; completedLabel: string };
 };
 
 export type ResponseScene = {
@@ -192,7 +194,7 @@ export type ResponseScene = {
   kind: "response";
   actions: ResponseAction[];
   goTo: string;
-  completionEffects?: Effects;
+  finishGoTo?: string;
 };
 
 export type EndingScene = {
@@ -207,7 +209,6 @@ export type Scene =
   | FakeSiteScene
   | DamageScene
   | DTRCScene
-  | SummaryScene
   | ChoiceScene
   | QuizScene
   | ResponseScene
@@ -220,15 +221,14 @@ export type Episode = {
   title: string;
   startSceneId: string;
   scenes: Scene[];
-  initialState?: GameState;
-  evidence?: EvidenceDef[];
-  endings?: EndingDef[];
+  initialState?: EpisodeState;
+  endings: EndingDef[];
+  recommendedActions: RecommendedAction[];
+  recoveryRequirements: Partial<Record<DamageType, string[]>>;
   timeEvents?: TimeEventDef[];
   hubSceneId?: string;
   introNotice?: string;
-  showProgressHud?: boolean;
-  showRank?: boolean;
-  learningCard?: LearningCard;
+  learningCard: LearningCard;
 };
 
 export type LearningCard = {
@@ -244,5 +244,5 @@ export type EpisodeCatalogEntry = {
   title: string;
   icon: string;
   difficulty: number;
-  locked: boolean;
+  episode?: Episode;
 };
