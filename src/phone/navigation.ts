@@ -3,7 +3,7 @@ import type { EpisodeState } from "../engine/types";
 import type { PhoneAppId, PhoneNotification, PhoneScene } from "../types/types";
 
 export type PhoneScreen = PhoneAppId | "home" | "recent";
-type ListApp = "messages" | "contacts" | "delivery" | "store" | "settings" | "recovery" | "messenger" | "account" | "calls" | "finance";
+type ListApp = "messages" | "contacts" | "delivery" | "store" | "settings" | "recovery" | "messenger" | "account" | "calls" | "finance" | "feed";
 
 export type PhoneNavigation = {
   active: PhoneScreen;
@@ -20,6 +20,7 @@ export type NavigationAction =
 
 export function availableApps(scene: PhoneScene, state: EpisodeState = {}): PhoneAppId[] {
   const apps: PhoneAppId[] = [];
+  if (scene.feed) apps.push("feed");
   if (scene.calls) apps.push("calls");
   if (scene.messenger) apps.push("messenger");
   if (scene.messages) apps.push("messages");
@@ -45,7 +46,7 @@ export function initialNavigation(scene: PhoneScene): PhoneNavigation {
   const app = scene.initialApp && availableApps(scene).includes(scene.initialApp)
     ? scene.initialApp : undefined;
   return { active: app ?? "home", history: [], openApps: app ? [app] : [],
-    pages: { messages: [], contacts: [], delivery: [], store: [], settings: [], recovery: [], messenger: [], account: [], calls: [], finance: [] } };
+    pages: { messages: [], contacts: [], delivery: [], store: [], settings: [], recovery: [], messenger: [], account: [], calls: [], finance: [], feed: [] } };
 }
 
 function showScreen(state: PhoneNavigation, active: PhoneScreen): PhoneNavigation {

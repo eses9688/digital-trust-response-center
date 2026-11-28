@@ -4,6 +4,7 @@ import type { BrowserScene } from "../types/types";
 import type { EpisodeState, UserAction } from "../engine/types";
 import Screen from "../components/Screen";
 import WindowTitleBar from "../components/WindowTitleBar";
+import { MediaStoryboard } from "../components/MediaStoryboard";
 import HistoryPanel from "../components/HistoryPanel";
 
 export type BrowserControls = {
@@ -13,6 +14,7 @@ export type BrowserControls = {
 
 type Props = {
   embedded?: boolean;
+  mediaActive?: boolean;
   episodeState?: EpisodeState;
   ref?: Ref<BrowserControls>;
   scene: BrowserScene;
@@ -36,7 +38,7 @@ function tabLabel(scene: BrowserScene, tab: BrowserEntry): string {
   return tab.submittedQuery ?? "새 탭";
 }
 
-function BrowserSceneView({ scene, onAdvance, onClose, actions, embedded, ref, episodeState = {} }: Props) {
+function BrowserSceneView({ scene, onAdvance, onClose, actions, embedded, ref, mediaActive = true, episodeState = {} }: Props) {
   const [tabs, setTabs] = useState<Tab[]>([
     { id: 0, current: emptySearch, back: [] },
   ]);
@@ -231,11 +233,13 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions, embedded, ref, e
                 </p>
                 <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
                   <p className="text-slate-100 font-bold mb-3">{page.title}</p>
-                  <p className="text-slate-300 whitespace-pre-line leading-relaxed">
+                  <div className="text-slate-300 whitespace-pre-line leading-relaxed">
                     {page.body.filter((segment) => segment.type !== "action"
                       || ((!segment.availableWhen || episodeState[segment.availableWhen] === true)
                         && (!segment.unavailableWhen || episodeState[segment.unavailableWhen] !== true))).map((segment, i) =>
-                      segment.type !== "text" ? (
+                      segment.type === "media" ? (
+                        mediaActive && <MediaStoryboard key={`${page.id}:${i}`} media={segment.media} />
+                      ) : segment.type !== "text" ? (
                         <button
                           key={i}
                           onClick={() =>
@@ -253,7 +257,7 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions, embedded, ref, e
                         <span key={i}>{segment.value}</span>
                       )
                     )}
-                  </p>
+                  </div>
                 </div>
               </div>
             );

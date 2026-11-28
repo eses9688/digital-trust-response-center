@@ -38,7 +38,15 @@ export type SearchResultSet = {
   effects?: Effects;
 };
 
+export type StoryMedia = {
+  title: string;
+  frames: { time: string; scene: string; caption: string }[];
+  posterPath?: `/media/${string}`;
+  videoPath?: `/media/${string}`;
+};
+
 export type PageSegment =
+  | { type: "media"; media: StoryMedia }
   | { type: "text"; value: string }
   | { type: "link"; value: string; targetPageId?: string; targetQuery?: string }
   | { type: "action"; id: string; value: string; goTo?: string; effects?: Effects;
@@ -206,7 +214,7 @@ export type EndingScene = {
   kind: "ending";
 };
 
-export type PhoneAppId = "messages" | "browser" | "contacts" | "delivery" | "store" | "settings" | "installed" | "recovery" | "messenger" | "account" | "calls" | "finance";
+export type PhoneAppId = "messages" | "browser" | "contacts" | "delivery" | "store" | "settings" | "installed" | "recovery" | "messenger" | "account" | "calls" | "finance" | "feed";
 
 export type PhoneMessage = {
   id: string;
@@ -247,6 +255,20 @@ export type PhoneCall = {
   transcript: CallTranscript;
 };
 
+export type FeedPost = {
+  id: string;
+  title: string;
+  text: string;
+  author: { name: string; handle: string; bio: string };
+  published: string;
+  views: number;
+  likes: number;
+  comments: { id: string; name: string; text: string }[];
+  media?: StoryMedia;
+  mediaEffects?: Effects;
+  link?: { label: string; pageId: string };
+};
+
 export type PhoneFinance = {
   name: string;
   account: string;
@@ -254,6 +276,7 @@ export type PhoneFinance = {
   transactions: { id: string; label: string; date: string; amount: number }[];
   transfer: { recipient: string; account: string; amount: number; request: string; availableWhen?: string };
   assistance: string;
+  transactionKind?: "investment";
 };
 
 export type MessengerThread = {
@@ -325,6 +348,7 @@ export type PhoneScene = {
   contacts?: PhoneContact[];
   messenger?: MessengerThread[];
   calls?: PhoneCall;
+  feed?: FeedPost[];
   finance?: PhoneFinance;
   account?: PhoneAccount;
   delivery?: PhoneDelivery;

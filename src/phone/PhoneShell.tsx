@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { PhoneScreen } from "./navigation";
 
 const titles: Record<PhoneScreen, string> = {
-  home: "스마트폰 홈", recent: "최근 사용한 앱",
+  feed: "SNS 피드", home: "스마트폰 홈", recent: "최근 사용한 앱",
   messages: "메시지", browser: "브라우저", contacts: "연락처", delivery: "배송",
   messenger: "메신저", account: "계정 보안", calls: "전화", finance: "가상 금융",
   store: "앱 스토어", settings: "설정", installed: "앱", recovery: "피해 대응",

@@ -1,4 +1,4 @@
-import type { CallTranscript, Episode, EpisodeCatalogEntry } from "../types/types";
+import type { CallTranscript, Episode, EpisodeCatalogEntry, StoryMedia } from "../types/types";
 import { advance, makeInitialState, resolveEnding } from "./gameEngine";
 import { getSceneActions } from "./sceneActions";
 import { availableApps } from "../phone/navigation";
@@ -8,6 +8,14 @@ import { damageLabels } from "./types";
 function validTranscript({ lines, audioPath }: CallTranscript): boolean {
   return lines.length > 0 && lines.every((line) => line.trim())
     && (!audioPath || /^\/audio\/[\w/-]+\.(mp3|ogg|wav|m4a)$/.test(audioPath));
+}
+
+function validStoryMedia({ title, frames, posterPath, videoPath }: StoryMedia): boolean {
+  return Boolean(title.trim()) && frames.length > 0
+    && frames.every(({ time, scene, caption }) => time.trim() && scene.trim() && caption.trim())
+    && new Set(frames.map(({ time }) => time)).size === frames.length
+    && (!posterPath || /^\/media\/[\w/-]+\.(png|jpg|jpeg|webp|avif)$/.test(posterPath))
+    && (!videoPath || /^\/media\/[\w/-]+\.(mp4|webm|ogv)$/.test(videoPath));
 }
 
 function reachableEndings(episode: Episode): Set<string> {
@@ -90,6 +98,7 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
         const notificationApps = scene.installable
           ? availableApps(scene, { [phoneAppKey(scene.installable.id, "installed")]: true }) : apps;
         for (const [kind, ids] of [
+          ["feed post", scene.feed?.map(({ id }) => id)],
           ["messenger thread", scene.messenger?.map(({ id }) => id)],
           ["account operation", scene.account?.operations.map(({ id }) => id)],
           ["login activity", scene.account?.activity.map(({ id }) => id)],
@@ -121,6 +130,19 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
         if (messages.size !== (scene.messages?.length ?? 0) || messages.has("")) issue(`empty or duplicate phone message: ${scene.id}`);
         if (contacts.size !== (scene.contacts?.length ?? 0) || contacts.has("")) issue(`empty or duplicate phone contact: ${scene.id}`);
         if (notices.size !== (scene.notifications?.length ?? 0) || notices.has("")) issue(`empty or duplicate phone notice: ${scene.id}`);
+        for (const post of scene.feed ?? []) {
+          if (post.link && !Object.hasOwn(scene.browser?.pages ?? {}, post.link.pageId)) {
+            issue(`unknown feed browser page: ${post.link.pageId}`);
+          }
+          const commentIds = post.comments.map(({ id }) => id);
+          if ((post.media && !validStoryMedia(post.media)) || (post.mediaEffects && !post.media)) {
+            issue(`invalid feed media: ${post.id}`);
+          }
+          if (new Set(commentIds).size !== commentIds.length || commentIds.some((id) => !id.trim())
+            || [post.views, post.likes].some((count) => !Number.isSafeInteger(count) || count < 0)) {
+            issue(`invalid feed engagement data: ${post.id}`);
+          }
+        }
         for (const thread of scene.messenger ?? []) {
           if (thread.link && (!scene.browser || !Object.hasOwn(scene.browser.pages, thread.link.pageId))) {
             issue(`unknown messenger browser page: ${thread.link.pageId}`);
@@ -163,6 +185,7 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
       for (const [key, page] of Object.entries(browser.pages)) {
         if (key !== page.id) issue(`browser page key does not match ID: ${key}`);
         for (const segment of page.body) {
+          if (segment.type === "media" && !validStoryMedia(segment.media)) issue(`invalid browser media: ${page.id}`);
           if (segment.type !== "link") continue;
           const targetsPage = Boolean(segment.targetPageId);
           const targetsQuery = Boolean(segment.targetQuery);
@@ -185,6 +208,7 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
     }
     for (const rule of episode.recommendedActions) {
       if (!actionIds.has(rule.actionId)) issue(`unknown recommended action: ${rule.actionId}`);
+      if (rule.whenAction && !actionIds.has(rule.whenAction)) issue(`unknown recommended action prerequisite: ${rule.whenAction}`);
     }
     for (const [type, required] of Object.entries(episode.recoveryRequirements)) {
       if (!Object.hasOwn(damageLabels, type) || !required.length || required.some((id) => !recoveryIds.has(id))) {

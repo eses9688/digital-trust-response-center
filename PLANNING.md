@@ -828,3 +828,17 @@ EP.05에서는 별도 채널 확인, 대화·알림·가상 계정 활동을 재
 교육 출처는 가족의 긴급 상황을 사칭한 전화에서 아는 번호로 재확인하라는 [미국 FTC 음성 사칭 안내](https://consumer.ftc.gov/consumer-alerts/2024/04/fighting-back-against-harmful-voice-cloning)와 송금 이후 금융기관에 지급정지를 요청하는 절차를 설명한 [경찰청 사이버범죄 신고시스템 피해구제 안내](https://ecrm.police.go.kr/minwon/crs/quick/vichelp)다. 게임의 대응 완료는 요청 행동을 평가하기 위한 판정이다.
 
 목표 플레이 시간은 5~8분이다. 목표 사용자 체험 시간 측정과 가상 음원 제작·연결은 후속 작업이다.
+
+## 31. Phase 6-A · EP.06 「믿을 만한 사람의 추천」
+
+5~8분을 목표로 대학생·청년층이 가상의 SNS 피드에서 일상 게시물 세 건과 경제 전문가의 투자 추천 클립을 탐색한다. 게시물 내용, 게시자 프로필, 댓글과 반응, 저장, 모의 공유·삭제·정정, 차단 및 모의 신고는 에피소드 데이터와 행동 ID로 연결된다. 조회수나 댓글, 얼굴과 목소리는 진위 판정에 쓰지 않는다.
+
+광고에 붙은 링크는 가상의 서비스 정보만 열고, 전문가 공식 채널과 금융기관 등록 조회는 별도의 가상 브라우저 검색에서 찾는다. 검색만 하면 출처 확인으로 기록되지 않는다. 공식 채널 공지와 전체 인터뷰는 별개 페이지이며, 사건 클립의 자막을 먼저 연 뒤 원본 페이지에서 발언 맥락 비교를 기록할 수 있다. 가상 금융 조회는 서비스명과 공식 주소를 함께 보여 준다.
+
+이번 구현에는 최종 영상이나 실존 인물 미디어가 없다. 가상 스토리보드와 장면별 자막으로 비교하며, 공용 컴포넌트에서 선택적 로컬 포스터와 영상 경로를 지원한다. 영상이 없거나 재생 오류가 나도 스토리보드와 자막으로 진행할 수 있다.
+
+모의 공유 삭제는 다시 전달된 사본까지 회수하지 않는다. 공유·삭제·정정은 각각 기록하며 사건 게시물에 대한 확산 위험은 금융 피해와 별도로 결과에 표시한다. 공유가 추가 콘텐츠나 보상 조건이 되지 않는다.
+
+가상 서비스 정보 페이지를 연 뒤 가상 금융 앱에서만 모의 투자를 준비할 수 있다. 준비 전 종료는 예방, 준비 후 취소 또는 확정 전 종료는 중단으로 분류한다. 확정 후에는 금전 피해를 기록하며 금융기관 피해 대응 요청 여부에 따라 대응 완료와 미해결로 나뉜다. 피해 기록은 보존되며 모의 요청 접수를 지급정지나 환급 확정으로 표시하지 않는다. 신고는 선택이고 정상 엔딩에는 학습 카드를 지급한다. 완료 기록과 JSON에는 기존 행동 ID·상태만 저장하며 자막, 미디어, 검색 입력과 가상 계좌 상세는 포함하지 않는다.
+
+공식 교육 자료는 [미국 SEC AI와 투자 사기 안내](https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/artificial-intelligence-fraud), [미국 SEC 투자 전문가·회사 사칭 안내](https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/beware-fraudsters-impersonating-investment-professionals-and-firms-investor-alert), [경찰청 피해구제 안내](https://ecrm.police.go.kr/minwon/crs/quick/vichelp)를 참고했다. 실제 서비스에 접속하거나 개인정보를 입력하는 단계는 없다.

@@ -1,4 +1,4 @@
-import type { MessengerThread, PhoneMessage, PhoneScene } from "../types/types";
+import type { FeedPost, MessengerThread, PhoneFinance, PhoneMessage, PhoneScene } from "../types/types";
 import type { SceneAction } from "./types";
 
 export const smsRead = (id: string) => `sms-read:${id}`;
@@ -105,14 +105,16 @@ function callActions(): SceneAction[] {
   ];
 }
 
-function financeActions(availableWhen?: string): SceneAction[] {
+function financeActions(data: PhoneFinance): SceneAction[] {
+  const transaction = data.transactionKind === "investment" ? "투자" : "송금";
+  const availableWhen = data.transfer.availableWhen;
   return [
     { id: "finance-history", label: "가상 계좌 거래 내역 확인" },
-    { id: "finance-prepare", label: "모의 송금 정보 확인", availableWhen, unavailableWhen: transferSent,
+    { id: "finance-prepare", label: `모의 ${transaction} 정보 확인`, availableWhen, unavailableWhen: transferSent,
       effects: { riskEntered: true, episode: { [transferReady]: true }, timeCost: 1 } },
-    { id: "finance-cancel", label: "모의 송금 취소", availableWhen: transferReady,
+    { id: "finance-cancel", label: `모의 ${transaction} 취소`, availableWhen: transferReady,
       effects: { episode: { [transferReady]: false } } },
-    { id: "finance-confirm", label: "모의 송금 최종 확정", availableWhen: transferReady, unavailableWhen: transferSent,
+    { id: "finance-confirm", label: `모의 ${transaction} 최종 확정`, availableWhen: transferReady, unavailableWhen: transferSent,
       effects: { damage: ["financialLoss"], episode: { [transferReady]: false, [transferSent]: true } } },
     { id: "finance-support", label: "가상 금융기관 고객센터 확인" },
     { id: "finance-response", label: "가상 금융기관에 피해 알림 및 지급정지 요청", whenDamage: "financialLoss",
@@ -120,11 +122,34 @@ function financeActions(availableWhen?: string): SceneAction[] {
   ];
 }
 
+export const feedShared = (id: string) => `feed-shared:${id}`;
+export const feedShareActive = (id: string) => `feed-share-active:${id}`;
+
+function feedActions(post: FeedPost, reportGoTo?: string): SceneAction[] {
+  const { id, title } = post;
+  return [
+    { id: `feed-open:${id}`, label: `SNS 게시물 열람: ${title}` },
+    { id: `feed-profile:${id}`, label: `게시자 프로필 확인: ${title}` },
+    { id: `feed-comments:${id}`, label: `댓글 열람: ${title}` },
+    { id: `feed-save:${id}`, label: `게시물 저장: ${title}` },
+    { id: `feed-share:${id}`, label: `모의 게시물 공유: ${title}`, unavailableWhen: feedShared(id),
+      effects: { episode: { [feedShared(id)]: true, [feedShareActive(id)]: true } } },
+    { id: `feed-remove-share:${id}`, label: `모의 공유 삭제: ${title}`, availableWhen: feedShareActive(id),
+      effects: { episode: { [feedShareActive(id)]: false } } },
+    { id: `feed-correct:${id}`, label: `모의 정정 알림 게시: ${title}`, availableWhen: feedShared(id) },
+    { id: `feed-block:${id}`, label: `게시자 차단: ${title}` },
+    ...(post.media ? [{ id: `feed-media:${id}`, label: `게시물 스토리보드·자막 확인: ${title}`, effects: post.mediaEffects }] : []),
+    ...(post.link ? [{ id: `feed-link:${id}`, label: `게시물 관련 링크 열기: ${title}` }] : []),
+    ...(reportGoTo ? [{ id: `feed-report:${id}`, label: `SNS 모의 신고 화면 열기: ${title}`, goTo: reportGoTo }] : []),
+  ];
+}
+
 export function getPhoneActions(scene: PhoneScene): SceneAction[] {
   return [
     { id: "finish-unreported", label: "신고 없이 체험 마치기", goTo: scene.finishGoTo },
+    ...(scene.feed ?? []).flatMap((post) => feedActions(post, scene.reportGoTo)),
     ...(scene.calls ? callActions() : []),
-    ...(scene.finance ? financeActions(scene.finance.transfer.availableWhen) : []),
+    ...(scene.finance ? financeActions(scene.finance) : []),
     ...(scene.finance && scene.reportGoTo ? [{ id: "phone-report", label: "모의 신고 화면 열기", goTo: scene.reportGoTo }] : []),
     ...(scene.messages ?? []).flatMap((message) => messageActions(message, scene.reportGoTo)),
     ...(scene.delivery?.shipments ?? []).map((item) => ({

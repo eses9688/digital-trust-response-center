@@ -3,18 +3,20 @@ import { callActive, messengerRead, smsDeleted, smsRead, transferReady } from ".
 import type { DamageType, EpisodeState, UserAction } from "../engine/types";
 import BrowserSceneView from "../scenes/BrowserSceneView";
 import type { BrowserControls } from "../scenes/BrowserSceneView";
-import type { MessengerThread, PhoneAppId, PhoneMessage, PhoneNotification, PhoneScene } from "../types/types";
+import type { FeedPost, MessengerThread, PhoneAppId, PhoneMessage, PhoneNotification, PhoneScene } from "../types/types";
 import { ContactsApp } from "./ContactsApp";
 import { MessagesApp } from "./MessagesApp";
 import { MessengerApp } from "./MessengerApp";
 import { AccountSecurityApp } from "./AccountSecurityApp";
 import { availableApps, initialNavigation, navigatePhone, notificationReady } from "./navigation";
 import { CallApp } from "./CallApp";
+import { FeedApp } from "./FeedApp";
 import { FinanceApp } from "./FinanceApp";
 import { PhoneShell, touchButton } from "./PhoneShell";
 import { AppStore, DeliveryApp, InstalledApp, RecoveryApp, SettingsApp } from "./PhoneServiceApps";
 
 const phoneApps: Record<PhoneAppId, { label: string; icon: string }> = {
+  feed: { label: "SNS 피드", icon: "🎞️" },
   calls: { label: "전화", icon: "☎️" },
   finance: { label: "가상 금융", icon: "🏦" },
   messenger: { label: "메신저", icon: "💬" },
@@ -50,6 +52,7 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
   const contact = scene.contacts?.find((item) => item.id === nav.pages.contacts.at(-1));
   const thread = scene.messenger?.find((item) => item.id === nav.pages.messenger.at(-1));
   const actionIds = actions.map(({ actionId }) => actionId);
+  const post = scene.feed?.find(({ id }) => id === nav.pages.feed.at(-1));
   const callTarget = nav.pages.calls.at(-1);
   const financePage = nav.pages.finance.at(-1);
   const notifications = (scene.notifications ?? []).filter((notice) => {
@@ -64,6 +67,19 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
   function openMessage(id: string) {
     onAdvance(`sms-open:${id}`);
     dispatch({ type: "detail", app: "messages", id });
+  }
+
+  function openPost(id: string) {
+    onAdvance(`feed-open:${id}`);
+    dispatch({ type: "detail", app: "feed", id });
+  }
+
+  function openPostLink(item: FeedPost) {
+    if (!item.link) return;
+    onAdvance(`feed-link:${item.id}`);
+    onAdvance(`page:${item.link.pageId}`);
+    browser.current?.openLinkedPage(item.link.pageId);
+    dispatch({ type: "open", app: "browser" });
   }
 
   function openThread(id: string) {
@@ -167,6 +183,12 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
     {screen === "finance" && scene.finance && <FinanceApp data={scene.finance} state={state}
       selected={financePage} responded={recovery.includes("finance-response")} onOpen={openFinance}
       onBack={() => dispatch({ type: "back" })} onAction={onAdvance} />}
+    {scene.feed && <div hidden={screen !== "feed"}>
+      <FeedApp key={post?.id ?? "feed"} posts={scene.feed} current={post} state={state} actions={actions}
+        active={visible && screen === "feed"} canReport={Boolean(scene.reportGoTo)}
+        onOpen={openPost} onLink={openPostLink} onAction={onAdvance}
+        onList={() => dispatch({ type: "list", app: "feed" })} />
+    </div>}
     {scene.messenger && <div hidden={nav.active !== "messenger"}>
       <MessengerApp key={thread?.id ?? "list"} threads={scene.messenger} thread={thread} state={state}
         actions={actions} canReport={Boolean(scene.reportGoTo)} onOpen={openThread} onLink={openThreadLink}
@@ -183,7 +205,7 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
         onList={() => dispatch({ type: "list", app: "messages" })} />
     </div>}
     {scene.browser && <div hidden={nav.active !== "browser"}>
-      <BrowserSceneView embedded ref={browser} scene={scene.browser} episodeState={state} onAdvance={onAdvance} actions={actions}
+      <BrowserSceneView embedded mediaActive={visible && screen === "browser"} ref={browser} scene={scene.browser} episodeState={state} onAdvance={onAdvance} actions={actions}
         onClose={() => dispatch({ type: "home" })} />
     </div>}
     {scene.contacts && <div hidden={nav.active !== "contacts"}>

@@ -103,7 +103,8 @@ export function resolveEnding(state: GameState, endings: EndingDef[]): EndingDef
 
 export function evaluateActions(episode: Episode, run: RunState) {
   return episode.recommendedActions.filter((rule) =>
-    !rule.whenDamage || run.state.damage.includes(rule.whenDamage),
+    (!rule.whenDamage || run.state.damage.includes(rule.whenDamage))
+    && (!rule.whenAction || run.actions.some(({ actionId }) => actionId === rule.whenAction)),
   ).map((rule) => ({
     ...rule,
     completed: run.actions.some((action) =>

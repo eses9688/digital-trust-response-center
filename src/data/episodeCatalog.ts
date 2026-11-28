@@ -3,6 +3,7 @@ import episode2 from "./episodes/episode2";
 import episode3 from "./episodes/episode3";
 import episode4 from "./episodes/episode4";
 import episode5 from "./episodes/episode5";
+import episode6 from "./episodes/episode6";
 import type { EpisodeCatalogEntry } from "../types/types";
 
 export const episodeCatalog: EpisodeCatalogEntry[] = [
@@ -39,6 +40,7 @@ export const episodeCatalog: EpisodeCatalogEntry[] = [
     episode: episode4,
   },
   { id: "ep5", episodeNumber: 5, title: episode5.title, icon: "☎️", difficulty: 3, episode: episode5 },
+  { id: "ep6", episodeNumber: 6, title: episode6.title, icon: "🎞️", difficulty: 3, episode: episode6 },
 ];
 
 

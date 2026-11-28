@@ -58,6 +58,7 @@ export type RecommendedAction = {
   label: string;
   timing?: UserAction["timing"];
   whenDamage?: DamageType;
+  whenAction?: string;
 };
 
 export type EndingCondition = {

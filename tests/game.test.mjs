@@ -62,6 +62,7 @@ test("registry passes reference and reachable-ending validation", () => {
   assert.deepEqual(validateEpisodes(episodeCatalog), []);
   assert.equal(getEpisodeEntry("ep4").episode.title, "친구가 메시지를 보냈습니다");
   assert.equal(getEpisodeEntry("ep5").episode.title, "급하게 걸려온 전화");
+  assert.equal(getEpisodeEntry("ep6").episode.title, "믿을 만한 사람의 추천");
 });
 
 test("validation detects broken browser references, conditions and unreachable endings", () => {
@@ -565,4 +566,102 @@ test("EP.05 content validation catches broken call media, finance data and notic
   assert.match(issues, /invalid saved contact call/);
   assert.match(issues, /invalid phone finance data/);
   assert.match(issues, /invalid phone notification: transfer-result/);
+});
+
+const ep6 = getEpisodeEntry("ep6").episode;
+const phone6 = ep6.scenes.find(({ kind }) => kind === "phone");
+const offer6 = ["feed-open:clip", "feed-link:clip", "page:offer"];
+const paid6 = [...offer6, "finance-prepare", "finance-confirm"];
+
+test("EP.06 feed exploration, saving and blocking are neutral for the investment result", () => {
+  assert.equal(initialNavigation(phone6).active, "feed");
+  assert.deepEqual(availableApps(phone6), ["feed", "browser", "finance"]);
+  assert.equal(phone6.feed.length, 4);
+  const run = completed(ep6, [
+    "feed-open:campus", "feed-media:campus", "feed-profile:campus", "feed-comments:campus",
+    "feed-save:campus", "feed-block:campus", "finish-unreported",
+  ]);
+  assert.equal(run.result, "prevented");
+  assert.deepEqual(run.damage, []);
+});
+
+test("EP.06 search results alone do not count as official comparison or registry verification", () => {
+  const run = play(ep6, [...offer6, "search-analyst", "search-registry"]);
+  assert.equal(advance(ep6, run, "compare-investment-source"), run);
+  assert.equal(evaluateActions(ep6, run).find(({ actionId }) => actionId === "page:registry").completed, false);
+  const checked = play(ep6, [
+    "feed-media:clip", "page:official", "page:original", "compare-investment-source", "page:registry",
+  ], run);
+  assert.equal(evaluateActions(ep6, checked).find(({ actionId }) => actionId === "compare-investment-source").completed, true);
+  assert.equal(evaluateActions(ep6, checked).find(({ actionId }) => actionId === "page:registry").completed, true);
+  assert.deepEqual(checked.state.damage, []);
+  assert.equal(checked.state.riskEntered, false);
+});
+
+test("EP.06 sharing, deleting and correcting are independent of financial results", () => {
+  const initial = makeInitialState(ep6);
+  assert.equal(advance(ep6, initial, "feed-remove-share:clip"), initial);
+  assert.equal(advance(ep6, initial, "feed-correct:clip"), initial);
+  assert.equal(evaluateActions(ep6, initial).some(({ actionId }) => actionId === "feed-correct:clip"), false);
+  const shared = play(ep6, ["feed-open:clip", "feed-share:clip"]);
+  const corrected = play(ep6, ["feed-remove-share:clip", "feed-correct:clip", "finish-unreported"], shared);
+  const run = makeCompletedRun(ep6, corrected, "ep6-shared", 1000);
+  assert.equal(run.result, "prevented");
+  assert.deepEqual(run.damage, []);
+  assert.equal(corrected.state.episode["feed-shared:clip"], true);
+  assert.equal(corrected.state.episode["feed-share-active:clip"], false);
+  assert.equal(evaluateActions(ep6, corrected).find(({ actionId }) => actionId === "feed-correct:clip").completed, true);
+  assert.deepEqual(run.actions.map(({ actionId }) => actionId).slice(1, 4),
+    ["feed-share:clip", "feed-remove-share:clip", "feed-correct:clip"]);
+});
+
+test("EP.06 viewing the offer remains preventive and cancelling investment causes no damage", () => {
+  const initial = makeInitialState(ep6);
+  assert.equal(advance(ep6, initial, "finance-prepare"), initial);
+  assert.equal(completed(ep6, [...offer6, "finish-unreported"]).result, "prevented");
+  const stopped = play(ep6, [...offer6, "finance-prepare", "finance-cancel"]);
+  assert.equal(advance(ep6, stopped, "finance-confirm"), stopped);
+  assert.deepEqual(stopped.state.damage, []);
+  assert.equal(makeCompletedRun(ep6, play(ep6, ["finish-unreported"], stopped), "stop", 1000).result, "interrupted");
+});
+
+test("EP.06 investment confirmation records one loss and mitigation keeps the damage", () => {
+  const sent = play(ep6, paid6);
+  assert.equal(advance(ep6, sent, "finance-confirm"), sent);
+  assert.equal(completed(ep6, [...paid6, "feed-report:clip", "report:0"]).result, "unresolved");
+  const recovered = completed(ep6, [...paid6, "finance-history", "finance-support", "finance-response", "finish-unreported"]);
+  assert.equal(recovered.result, "contained");
+  assert.equal(recovered.reported, false);
+  assert.deepEqual(recovered.damage, ["financialLoss"]);
+  assert.deepEqual(recovered.recovery, ["finance-response"]);
+  assert.equal(recovered.actions.some(({ actionId }) => actionId === "feed-share:clip"), false);
+});
+
+test("EP.06 completion saves a card and exports only predefined behavior and outcomes", () => {
+  const storage = inMemoryStorage();
+  const run = completed(ep6, ["search-other", ...paid6, "finish-unreported"], "ep6-loss");
+  saveCompletedRun(run, storage);
+  const progress = loadProgress(storage);
+  assert.deepEqual(progress.cards, ["ep6"]);
+  assert.equal(progress.runs.length, 1);
+  assert.match(exportRun(run), /finance-confirm/);
+  assert.doesNotMatch(JSON.stringify(progress), /raon-brief\.example|•••-••-(1067|6044)|60,000|투자 전에 확인할 항목|videoPath/);
+  assert.doesNotMatch(exportRun(run), /윤서진|라온 인덱스|raon-brief\.example|•••-••-(1067|6044)|60,000|투자 전에 확인할 항목|videoPath/);
+  assert.deepEqual(makeInitialState(ep6).state.episode, {});
+});
+
+test("EP.06 validator catches invalid feed references and media paths", () => {
+  const entry = structuredClone(getEpisodeEntry("ep6"));
+  const device = entry.episode.scenes.find(({ kind }) => kind === "phone");
+  device.feed[1].link.pageId = "missing";
+  device.feed[1].media.videoPath = "https://example.test/clip.mp4";
+  device.browser.pages.original.body[1].media.frames = [];
+  entry.episode.recommendedActions[0].whenAction = "not-an-action";
+  entry.episode.startSceneId = "ending";
+  entry.episode.endings = entry.episode.endings.filter(({ id }) => id === "fallback");
+  const issues = validateEpisodes([entry]).join("\n");
+  assert.match(issues, /unknown feed browser page/);
+  assert.match(issues, /invalid feed media/);
+  assert.match(issues, /invalid browser media/);
+  assert.match(issues, /unknown recommended action prerequisite/);
 });
