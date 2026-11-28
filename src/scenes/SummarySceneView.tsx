@@ -53,6 +53,18 @@ function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
           <div><dt className="font-bold">모의 신고</dt><dd>{run.reported ? run.reportType : "신고하지 않음"}</dd></div>
         </dl>
 
+        {episode.resultObservations && <dl className="grid gap-3 rounded-xl bg-slate-900 p-4 sm:grid-cols-2">
+          {episode.resultObservations.map((item) => {
+            const performed = item.actions.filter(({ id }) => run.actions.some((action) => action.actionId === id));
+            return <div key={item.label}>
+              <dt className="mb-1 font-bold">{item.label}</dt>
+              <dd>{performed.length ? <ul className="list-disc pl-5">
+                {performed.map(({ id, label }) => <li key={id}>{label}</li>)}
+              </ul> : item.empty}</dd>
+            </div>;
+          })}
+        </dl>}
+
         <section>
           <h2 className="font-bold mb-2">행동 타임라인</h2>
           <ol className="list-decimal pl-5 space-y-1">

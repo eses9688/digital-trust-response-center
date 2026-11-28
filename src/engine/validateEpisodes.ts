@@ -1,9 +1,14 @@
-import type { Episode, EpisodeCatalogEntry } from "../types/types";
+import type { CallTranscript, Episode, EpisodeCatalogEntry } from "../types/types";
 import { advance, makeInitialState, resolveEnding } from "./gameEngine";
 import { getSceneActions } from "./sceneActions";
 import { availableApps } from "../phone/navigation";
 import { phoneAppKey } from "./phoneActions";
 import { damageLabels } from "./types";
+
+function validTranscript({ lines, audioPath }: CallTranscript): boolean {
+  return lines.length > 0 && lines.every((line) => line.trim())
+    && (!audioPath || /^\/audio\/[\w/-]+\.(mp3|ogg|wav|m4a)$/.test(audioPath));
+}
 
 function reachableEndings(episode: Episode): Set<string> {
   const sceneById = new Map(episode.scenes.map((scene) => [scene.id, scene]));
@@ -78,12 +83,16 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
       if (scene.kind === "phone") {
         const apps = availableApps(scene, episode.initialState);
         if (!apps.length || (scene.initialApp && !apps.includes(scene.initialApp))) issue(`invalid phone apps: ${scene.id}`);
+        const threads = new Set(scene.messenger?.map((thread) => thread.id));
         const messages = new Set(scene.messages?.map((message) => message.id));
         const contacts = new Set(scene.contacts?.map((contact) => contact.id));
         const notices = new Set(scene.notifications?.map((notice) => notice.id));
         const notificationApps = scene.installable
           ? availableApps(scene, { [phoneAppKey(scene.installable.id, "installed")]: true }) : apps;
         for (const [kind, ids] of [
+          ["messenger thread", scene.messenger?.map(({ id }) => id)],
+          ["account operation", scene.account?.operations.map(({ id }) => id)],
+          ["login activity", scene.account?.activity.map(({ id }) => id)],
           ["shipment", scene.delivery?.shipments.map(({ id }) => id)],
           ["store app", scene.store?.apps.map(({ id }) => id)],
           ["permission", scene.installable?.permissions.map(({ id }) => id)],
@@ -93,10 +102,35 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
             issue(`empty or duplicate phone ${kind}: ${scene.id}`);
           }
         }
+        if (scene.calls && !validTranscript(scene.calls.transcript)) issue(`invalid incoming call transcript: ${scene.id}`);
+        for (const contact of scene.contacts ?? []) {
+          if (contact.verification?.call && (!scene.calls || !validTranscript(contact.verification.call))) {
+            issue(`invalid saved contact call: ${contact.id}`);
+          }
+        }
+        if (scene.finance) {
+          const { balance, transactions, transfer } = scene.finance;
+          const ids = new Set(transactions.map(({ id }) => id));
+          if (!Number.isSafeInteger(balance) || !Number.isSafeInteger(transfer.amount)
+            || transfer.amount <= 0 || balance < transfer.amount || ids.size !== transactions.length
+            || ids.has("") || transactions.some(({ amount }) => !Number.isSafeInteger(amount))) {
+            issue(`invalid phone finance data: ${scene.id}`);
+          }
+        }
         if (scene.installable && !scene.settings) issue(`installable app requires settings: ${scene.id}`);
         if (messages.size !== (scene.messages?.length ?? 0) || messages.has("")) issue(`empty or duplicate phone message: ${scene.id}`);
         if (contacts.size !== (scene.contacts?.length ?? 0) || contacts.has("")) issue(`empty or duplicate phone contact: ${scene.id}`);
         if (notices.size !== (scene.notifications?.length ?? 0) || notices.has("")) issue(`empty or duplicate phone notice: ${scene.id}`);
+        for (const thread of scene.messenger ?? []) {
+          if (thread.link && (!scene.browser || !Object.hasOwn(scene.browser.pages, thread.link.pageId))) {
+            issue(`unknown messenger browser page: ${thread.link.pageId}`);
+          }
+          const history = thread.history.map(({ id }) => id);
+          if (new Set(history).size !== history.length || history.some((id) => !id.trim())) {
+            issue(`empty or duplicate messenger history ID: ${thread.id}`);
+          }
+        }
+        if (scene.account?.operations.some(({ id }) => id === "activity")) issue("reserved account operation: activity");
         for (const message of scene.messages ?? []) {
           if (message.link && (!scene.browser || !Object.hasOwn(scene.browser.pages, message.link.pageId))) {
             issue(`unknown phone browser page: ${message.link.pageId}`);
@@ -105,9 +139,12 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
         for (const notice of scene.notifications ?? []) {
           const target = notice.target;
           if (!notificationApps.includes(target.app)
+            || (target.app === "messenger" && !threads.has(target.threadId))
             || (target.app === "messages" && !messages.has(target.messageId))
             || (target.app === "contacts" && target.contactId && !contacts.has(target.contactId))
             || (target.app === "browser" && target.pageId && !Object.hasOwn(scene.browser?.pages ?? {}, target.pageId))
+            || (target.app === "finance" && target.page !== undefined && !["history", "support"].includes(target.page))
+            || (notice.minElapsed !== undefined && (!Number.isFinite(notice.minElapsed) || notice.minElapsed < 0))
             || (notice.afterAction && !actionIds.has(notice.afterAction))) {
             issue(`invalid phone notification: ${notice.id}`);
           }
@@ -140,6 +177,11 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
     for (const event of episode.timeEvents ?? []) {
       if (!scenes.has(event.checkAtSceneId) || !scenes.has(event.insertSceneId)
         || !Number.isFinite(event.minElapsed) || event.minElapsed < 0) issue(`invalid time event: ${event.id}`);
+    }
+    for (const observation of episode.resultObservations ?? []) {
+      for (const action of observation.actions) {
+        if (!actionIds.has(action.id)) issue(`unknown result observation action: ${action.id}`);
+      }
     }
     for (const rule of episode.recommendedActions) {
       if (!actionIds.has(rule.actionId)) issue(`unknown recommended action: ${rule.actionId}`);

@@ -1,4 +1,4 @@
-import type { PhoneMessage, PhoneScene } from "../types/types";
+import type { MessengerThread, PhoneMessage, PhoneScene } from "../types/types";
 import type { SceneAction } from "./types";
 
 export const smsRead = (id: string) => `sms-read:${id}`;
@@ -56,9 +56,76 @@ function installedAppActions(scene: PhoneScene): SceneAction[] {
   ];
 }
 
+export const messengerRead = (id: string) => `dm-read:${id}`;
+export const messengerClosed = (id: string) => `dm-closed:${id}`;
+export const messengerBlocked = (id: string) => `dm-blocked:${id}`;
+export const messengerReply = (threadId: string, replyId: string) => `dm-reply:${threadId}:${replyId}`;
+
+function messengerActions(thread: MessengerThread, reportGoTo?: string): SceneAction[] {
+  const { id, name, link } = thread;
+  const availableWhen = messengerRead(id);
+  const unavailableWhen = messengerClosed(id);
+  return [
+    { id: `dm-open:${id}`, label: `메신저 대화 열람: ${name}`,
+      effects: { ...thread.openEffects, episode: { ...thread.openEffects?.episode, [availableWhen]: true } } },
+    { id: `dm-profile:${id}`, label: `메신저 프로필 확인: ${name}`, availableWhen },
+    { id: `dm-end:${id}`, label: `메신저 대화 종료: ${name}`, availableWhen, unavailableWhen,
+      effects: { episode: { [unavailableWhen]: true } } },
+    { id: `dm-block:${id}`, label: `메신저 계정 차단: ${name}`, availableWhen, unavailableWhen: messengerBlocked(id),
+      effects: { episode: { [unavailableWhen]: true, [messengerBlocked(id)]: true } } },
+    ...(thread.replies ?? []).map((reply) => ({
+      id: messengerReply(id, reply.id), label: `같은 메신저에서 답장: ${reply.text}`, availableWhen, unavailableWhen,
+    })),
+    ...(link ? [{ id: `dm-link:${id}`, label: `메신저 링크 열기: ${name}`, availableWhen, unavailableWhen,
+      effects: link.effects }] : []),
+    ...(reportGoTo ? [{ id: `dm-report:${id}`, label: `메신저 모의 신고 화면 열기: ${name}`,
+      availableWhen, goTo: reportGoTo }] : []),
+  ];
+}
+
+export const callRinging = "phone:call-ringing";
+export const callActive = "phone:call-active";
+export const callFollowup = "phone:call-followup";
+export const callRequestAvailable = "phone:call-request";
+export const transferReady = "phone:transfer-ready";
+export const transferSent = "phone:transfer-sent";
+
+function callActions(): SceneAction[] {
+  return [
+    { id: "call-accept", label: "수신 전화 받기", availableWhen: callRinging,
+      effects: { episode: { [callRinging]: false, [callActive]: true }, timeCost: 1 } },
+    { id: "call-decline", label: "수신 전화 거절", availableWhen: callRinging,
+      effects: { episode: { [callRinging]: false, [callFollowup]: true, [callRequestAvailable]: true }, timeCost: 1 } },
+    { id: "call-transcript", label: "수신 번호의 통화 자막 확인", availableWhen: callActive, effects: { episode: { [callRequestAvailable]: true }, timeCost: 1 } },
+    { id: "call-end", label: "수신 번호와 통화 종료", availableWhen: callActive,
+      effects: { episode: { [callActive]: false, [callFollowup]: true, [callRequestAvailable]: true }, timeCost: 1 } },
+    { id: "call-callback", label: "같은 수신 번호로 다시 전화", unavailableWhen: callRinging,
+      effects: { episode: { [callActive]: true }, timeCost: 1 } },
+    { id: "call-history", label: "통화 기록 확인", effects: { timeCost: 1 } },
+  ];
+}
+
+function financeActions(availableWhen?: string): SceneAction[] {
+  return [
+    { id: "finance-history", label: "가상 계좌 거래 내역 확인" },
+    { id: "finance-prepare", label: "모의 송금 정보 확인", availableWhen, unavailableWhen: transferSent,
+      effects: { riskEntered: true, episode: { [transferReady]: true }, timeCost: 1 } },
+    { id: "finance-cancel", label: "모의 송금 취소", availableWhen: transferReady,
+      effects: { episode: { [transferReady]: false } } },
+    { id: "finance-confirm", label: "모의 송금 최종 확정", availableWhen: transferReady, unavailableWhen: transferSent,
+      effects: { damage: ["financialLoss"], episode: { [transferReady]: false, [transferSent]: true } } },
+    { id: "finance-support", label: "가상 금융기관 고객센터 확인" },
+    { id: "finance-response", label: "가상 금융기관에 피해 알림 및 지급정지 요청", whenDamage: "financialLoss",
+      effects: { recovery: ["finance-response"] } },
+  ];
+}
+
 export function getPhoneActions(scene: PhoneScene): SceneAction[] {
   return [
     { id: "finish-unreported", label: "신고 없이 체험 마치기", goTo: scene.finishGoTo },
+    ...(scene.calls ? callActions() : []),
+    ...(scene.finance ? financeActions(scene.finance.transfer.availableWhen) : []),
+    ...(scene.finance && scene.reportGoTo ? [{ id: "phone-report", label: "모의 신고 화면 열기", goTo: scene.reportGoTo }] : []),
     ...(scene.messages ?? []).flatMap((message) => messageActions(message, scene.reportGoTo)),
     ...(scene.delivery?.shipments ?? []).map((item) => ({
       id: `shipment:${item.id}`, label: `공식 배송 정보 확인: ${item.item}`,
@@ -70,8 +137,18 @@ export function getPhoneActions(scene: PhoneScene): SceneAction[] {
       effects: { recovery: [step.id] },
     })),
     ...installedAppActions(scene),
-    ...(scene.contacts ?? []).map((contact) => ({
-      id: `contact:${contact.id}`, label: `연락처 확인: ${contact.name}`,
-    })),
+    ...(scene.contacts ?? []).flatMap((contact) => [
+      { id: `contact:${contact.id}`, label: `연락처 확인: ${contact.name}` },
+      ...(contact.verification ? [{ id: `contact-verify:${contact.id}`,
+        label: `기존 연락처로 본인 확인: ${contact.name}`,
+        effects: contact.verification.call ? { timeCost: 1, episode: { [callActive]: false } } : undefined }] : []),
+      ...(contact.verification?.call ? [{ id: `call-saved-end:${contact.id}`, label: "저장된 번호와 확인 통화 종료" }] : []),
+    ]),
+    ...(scene.messenger ?? []).flatMap((thread) => messengerActions(thread, scene.reportGoTo)),
+    ...(scene.account ? [
+      { id: "account-activity", label: "가상 로그인 기록 확인" },
+      ...scene.account.operations.map(({ id, label, effects, availableWhen, unavailableWhen }) =>
+        ({ id, label, effects, availableWhen, unavailableWhen })),
+    ] : []),
   ];
 }

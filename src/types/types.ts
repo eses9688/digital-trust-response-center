@@ -206,7 +206,7 @@ export type EndingScene = {
   kind: "ending";
 };
 
-export type PhoneAppId = "messages" | "browser" | "contacts" | "delivery" | "store" | "settings" | "installed" | "recovery";
+export type PhoneAppId = "messages" | "browser" | "contacts" | "delivery" | "store" | "settings" | "installed" | "recovery" | "messenger" | "account" | "calls" | "finance";
 
 export type PhoneMessage = {
   id: string;
@@ -223,11 +223,69 @@ export type PhoneNotification = {
   description: string;
   target: { app: "messages"; messageId: string } | { app: "browser"; pageId?: string }
     | { app: "contacts"; contactId?: string }
-    | { app: "delivery" | "store" | "settings" | "installed" | "recovery" };
+    | { app: "messenger"; threadId: string }
+    | { app: "finance"; page?: "history" | "support" }
+    | { app: "delivery" | "store" | "settings" | "installed" | "recovery" | "account" | "calls" };
   afterAction?: string;
+  availableWhen?: string;
+  minElapsed?: number;
 };
 
-export type PhoneContact = { id: string; name: string; detail: string; number: string };
+export type PhoneContact = {
+  id: string; name: string; detail: string; number: string;
+  verification?: { prompt: string; response: string; call?: CallTranscript };
+};
+
+export type CallTranscript = {
+  lines: string[];
+  audioPath?: `/audio/${string}`;
+};
+
+export type PhoneCall = {
+  caller: string;
+  number: string;
+  transcript: CallTranscript;
+};
+
+export type PhoneFinance = {
+  name: string;
+  account: string;
+  balance: number;
+  transactions: { id: string; label: string; date: string; amount: number }[];
+  transfer: { recipient: string; account: string; amount: number; request: string; availableWhen?: string };
+  assistance: string;
+};
+
+export type MessengerThread = {
+  id: string;
+  name: string;
+  handle: string;
+  profile: string;
+  preview: string;
+  history: { id: string; role: "self" | "peer"; text: string; time?: string }[];
+  openEffects?: Effects;
+  link?: { label: string; pageId: string; effects?: Effects };
+  replies?: { id: string; text: string; response: string }[];
+};
+
+export type PhoneAccount = {
+  name: string;
+  activity: {
+    id: string; device: string; detail: string;
+    visibleWhen?: string; activeWhen?: string;
+  }[];
+  securityFlags: { key: string; active: string; inactive: string }[];
+  operations: {
+    id: string; label: string; description: string; confirmLabel: string;
+    effects: Effects; availableWhen?: string; unavailableWhen?: string;
+  }[];
+};
+
+export type ResultObservation = {
+  label: string;
+  empty: string;
+  actions: { id: string; label: string }[];
+};
 
 export type PhoneDelivery = {
   name: string;
@@ -265,6 +323,10 @@ export type PhoneScene = {
   messages?: PhoneMessage[];
   browser?: BrowserScene;
   contacts?: PhoneContact[];
+  messenger?: MessengerThread[];
+  calls?: PhoneCall;
+  finance?: PhoneFinance;
+  account?: PhoneAccount;
   delivery?: PhoneDelivery;
   store?: PhoneStore;
   settings?: boolean;
@@ -299,6 +361,7 @@ export type Episode = {
   initialState?: EpisodeState;
   endings: EndingDef[];
   recommendedActions: RecommendedAction[];
+  resultObservations?: ResultObservation[];
   recoveryRequirements: Partial<Record<DamageType, string[]>>;
   timeEvents?: TimeEventDef[];
   hubSceneId?: string;

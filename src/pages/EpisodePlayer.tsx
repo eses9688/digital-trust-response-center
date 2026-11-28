@@ -140,7 +140,8 @@ function EpisodeRun({ episode, episodeNumber, onRetry }: {
       {episode.scenes.flatMap((phone) => phone.kind === "phone" ? [
         <div key={phone.id} hidden={scene.id !== phone.id}>
           <PhoneSceneView {...props} scene={phone} state={run.state.episode} damage={run.state.damage}
-            recovery={run.state.recovery} actions={run.actions} onExit={abandon} />
+            recovery={run.state.recovery} actions={run.actions} elapsedTime={run.elapsedTime}
+            visible={scene.id === phone.id} onExit={abandon} />
         </div>,
       ] : [])}
       {scene.kind !== "phone" && (

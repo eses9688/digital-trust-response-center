@@ -1,16 +1,24 @@
 import { useReducer, useRef, useState } from "react";
-import { smsDeleted, smsRead } from "../engine/phoneActions";
+import { callActive, messengerRead, smsDeleted, smsRead, transferReady } from "../engine/phoneActions";
 import type { DamageType, EpisodeState, UserAction } from "../engine/types";
 import BrowserSceneView from "../scenes/BrowserSceneView";
 import type { BrowserControls } from "../scenes/BrowserSceneView";
-import type { PhoneAppId, PhoneMessage, PhoneNotification, PhoneScene } from "../types/types";
+import type { MessengerThread, PhoneAppId, PhoneMessage, PhoneNotification, PhoneScene } from "../types/types";
 import { ContactsApp } from "./ContactsApp";
 import { MessagesApp } from "./MessagesApp";
-import { availableApps, initialNavigation, navigatePhone } from "./navigation";
+import { MessengerApp } from "./MessengerApp";
+import { AccountSecurityApp } from "./AccountSecurityApp";
+import { availableApps, initialNavigation, navigatePhone, notificationReady } from "./navigation";
+import { CallApp } from "./CallApp";
+import { FinanceApp } from "./FinanceApp";
 import { PhoneShell, touchButton } from "./PhoneShell";
 import { AppStore, DeliveryApp, InstalledApp, RecoveryApp, SettingsApp } from "./PhoneServiceApps";
 
 const phoneApps: Record<PhoneAppId, { label: string; icon: string }> = {
+  calls: { label: "전화", icon: "☎️" },
+  finance: { label: "가상 금융", icon: "🏦" },
+  messenger: { label: "메신저", icon: "💬" },
+  account: { label: "계정 보안", icon: "🔐" },
   messages: { label: "메시지", icon: "💬" },
   browser: { label: "브라우저", icon: "🌐" },
   contacts: { label: "연락처", icon: "👤" },
@@ -21,12 +29,14 @@ const phoneApps: Record<PhoneAppId, { label: string; icon: string }> = {
   recovery: { label: "피해 대응", icon: "🛡️" },
 };
 
-export default function PhoneSceneView({ scene, state, damage, recovery, actions, onAdvance, onExit }: {
+export default function PhoneSceneView({ scene, state, damage, recovery, actions, elapsedTime, visible, onAdvance, onExit }: {
   scene: PhoneScene;
   state: EpisodeState;
   damage: DamageType[];
   recovery: string[];
   actions: UserAction[];
+  elapsedTime: number;
+  visible: boolean;
   onAdvance: (id: string) => void;
   onExit: () => void;
 }) {
@@ -38,9 +48,15 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
   const messages = (scene.messages ?? []).filter((message) => !state[smsDeleted(message.id)]);
   const message = messages.find((item) => item.id === nav.pages.messages.at(-1));
   const contact = scene.contacts?.find((item) => item.id === nav.pages.contacts.at(-1));
-  const notifications = (scene.notifications ?? []).filter(({ id, target, afterAction }) => {
+  const thread = scene.messenger?.find((item) => item.id === nav.pages.messenger.at(-1));
+  const actionIds = actions.map(({ actionId }) => actionId);
+  const callTarget = nav.pages.calls.at(-1);
+  const financePage = nav.pages.finance.at(-1);
+  const notifications = (scene.notifications ?? []).filter((notice) => {
+    const { id, target, afterAction } = notice;
     if (openedNotifications.includes(id) || !apps.includes(target.app)) return false;
-    if (afterAction && !actions.some((action) => action.actionId === afterAction)) return false;
+    if (!notificationReady(notice, state, elapsedTime, actionIds)) return false;
+    if (target.app === "messenger") return !state[messengerRead(target.threadId)] || Boolean(afterAction);
     return target.app !== "messages" || (messages.some((item) => item.id === target.messageId)
       && (!state[smsRead(target.messageId)] || Boolean(afterAction)));
   });
@@ -48,6 +64,18 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
   function openMessage(id: string) {
     onAdvance(`sms-open:${id}`);
     dispatch({ type: "detail", app: "messages", id });
+  }
+
+  function openThread(id: string) {
+    onAdvance(`dm-open:${id}`);
+    dispatch({ type: "detail", app: "messenger", id });
+  }
+
+  function openThreadLink(item: MessengerThread) {
+    if (!item.link) return;
+    onAdvance(`dm-link:${item.id}`);
+    browser.current?.openLinkedPage(item.link.pageId);
+    dispatch({ type: "open", app: "browser" });
   }
 
   function openContact(id: string) {
@@ -65,7 +93,10 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
   function openNotification({ id, target }: PhoneNotification) {
     setOpenedNotifications((seen) => [...seen, id]);
     if (target.app === "messages") openMessage(target.messageId);
+    else if (target.app === "messenger") openThread(target.threadId);
     else if (target.app === "contacts" && target.contactId) openContact(target.contactId);
+    else if (target.app === "calls") openCallHistory();
+    else if (target.app === "finance") openFinance(target.page ?? "history");
     else {
       if (target.app === "browser" && target.pageId) {
         onAdvance(`page:${target.pageId}`);
@@ -73,6 +104,16 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
       }
       openApp(target.app);
     }
+  }
+
+  function openCallHistory() {
+    onAdvance("call-history");
+    dispatch({ type: "detail", app: "calls", id: "history" });
+  }
+
+  function openFinance(id: string) {
+    onAdvance(id === "transfer" ? "finance-prepare" : `finance-${id}`);
+    dispatch({ type: "detail", app: "finance", id });
   }
 
   function openApp(app: PhoneAppId) {
@@ -100,6 +141,7 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
     onHome={() => dispatch({ type: "home" })}
     onRecent={() => dispatch({ type: "recent" })}
     onBack={() => {
+      if (screen === "finance" && financePage === "transfer" && state[transferReady]) onAdvance("finance-cancel");
       if (nav.active !== "browser" || !browser.current?.back()) dispatch({ type: "back" });
     }}>
     {screen === "home" && <div className="grid gap-5">
@@ -112,11 +154,29 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
           <span className="text-slate-300">{item.description}</span>
         </button>)}
       </section>}
+      {scene.finance && scene.reportGoTo && <button className={touchButton + " justify-self-start border border-slate-700"}
+        onClick={() => onAdvance("phone-report")}>모의 신고</button>}
       <button className={touchButton + " justify-self-start border border-slate-700"}
         onClick={() => onAdvance("finish-unreported")}>신고 없이 체험 마치기</button>
     </div>}
     {nav.active === "recent" && (nav.openApps.length ? appButtons(nav.openApps.filter((app) => apps.includes(app)))
       : <p className="text-slate-400">최근 사용한 앱이 없습니다.</p>)}
+    {visible && screen === "calls" && scene.calls && <CallApp call={scene.calls} state={state} actions={actions}
+      saved={scene.contacts?.find(({ id }) => callTarget === `saved:${id}`)} history={callTarget === "history"}
+      onAction={onAdvance} onHistory={openCallHistory} onClose={() => dispatch({ type: "back" })} />}
+    {screen === "finance" && scene.finance && <FinanceApp data={scene.finance} state={state}
+      selected={financePage} responded={recovery.includes("finance-response")} onOpen={openFinance}
+      onBack={() => dispatch({ type: "back" })} onAction={onAdvance} />}
+    {scene.messenger && <div hidden={nav.active !== "messenger"}>
+      <MessengerApp key={thread?.id ?? "list"} threads={scene.messenger} thread={thread} state={state}
+        actions={actions} canReport={Boolean(scene.reportGoTo)} onOpen={openThread} onLink={openThreadLink}
+        onList={() => dispatch({ type: "list", app: "messenger" })} onAction={onAdvance} />
+    </div>}
+    {screen === "account" && scene.account && <AccountSecurityApp account={scene.account} state={state}
+      actions={actions} selected={nav.pages.account.at(-1)} onAction={onAdvance} onOpen={(id) => {
+        if (id === "activity") onAdvance("account-activity");
+        dispatch({ type: "detail", app: "account", id });
+      }} />}
     {scene.messages && <div hidden={nav.active !== "messages"}>
       <MessagesApp key={message?.id ?? "list"} messages={messages} current={message} state={state}
         canReport={Boolean(scene.reportGoTo)} onOpen={openMessage} onLink={openLink} onAction={onAdvance}
@@ -128,6 +188,12 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
     </div>}
     {scene.contacts && <div hidden={nav.active !== "contacts"}>
       <ContactsApp contacts={scene.contacts} current={contact} onOpen={openContact}
+        verified={actions.some((action) => action.actionId === `contact-verify:${contact?.id}`)}
+        onVerify={(id) => {
+          if (contact?.verification?.call && state[callActive]) onAdvance("call-end");
+          onAdvance(`contact-verify:${id}`);
+          if (contact?.verification?.call) dispatch({ type: "detail", app: "calls", id: `saved:${id}` });
+        }}
         onList={() => dispatch({ type: "list", app: "contacts" })} />
     </div>}
     {screen === "delivery" && scene.delivery && <DeliveryApp data={scene.delivery}

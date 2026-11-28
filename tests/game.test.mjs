@@ -19,10 +19,15 @@ const { exportRun, loadProgress, saveCompletedRun } = await import("../src/stora
 
 const ep1 = getEpisodeEntry("ep1").episode;
 const ep2 = getEpisodeEntry("ep2").episode;
-const { availableApps, initialNavigation, navigatePhone } = await import("../src/phone/navigation.ts");
+const { availableApps, initialNavigation, navigatePhone, notificationReady } = await import("../src/phone/navigation.ts");
 const phone = ep2.scenes.find((scene) => scene.kind === "phone");
 const ep2Link = ["sms-open:delivery", "sms-link:delivery", "open-suspicious-form"];
 const ep3 = getEpisodeEntry("ep3").episode;
+const ep4 = getEpisodeEntry("ep4").episode;
+const phone4 = ep4.scenes.find((scene) => scene.kind === "phone");
+const album4 = ["dm-open:haram", "dm-link:haram", "open-sns-form"];
+const exposure4 = [...album4, "submit-sns-credentials"];
+const takeover4 = [...exposure4, "approve-sns-session"];
 const phone3 = ep3.scenes.find((scene) => scene.kind === "phone");
 const visitHealth = ["sms-open:screening", "sms-link:screening", "page:health-download"];
 const installHealth = [...visitHealth, "download-health-app", "start-health-install", "installation-complete"];
@@ -55,8 +60,8 @@ function inMemoryStorage(initial = {}) {
 
 test("registry passes reference and reachable-ending validation", () => {
   assert.deepEqual(validateEpisodes(episodeCatalog), []);
-  assert.equal(getEpisodeEntry("ep4").episode, undefined);
-  assert.equal(getEpisodeEntry("ep5"), undefined);
+  assert.equal(getEpisodeEntry("ep4").episode.title, "친구가 메시지를 보냈습니다");
+  assert.equal(getEpisodeEntry("ep5").episode.title, "급하게 걸려온 전화");
 });
 
 test("validation detects broken browser references, conditions and unreachable endings", () => {
@@ -377,4 +382,187 @@ test("EP.03 all exposures require distinct mitigation and reinstall reopens the 
   const reinstalled = play(ep3, ["start-health-install", "installation-complete"], all);
   assert.equal(reinstalled.state.contained, false);
   assert.deepEqual(reinstalled.state.damage, all.state.damage);
+});
+
+
+test("EP.04 distinguishes familiar profiles and in-app replies from independent verification", () => {
+  const chat = play(ep4, ["dm-open:club", "dm-reply:club:ack", "dm-open:haram", "dm-profile:haram", "dm-reply:haram:confirm"]);
+  assert.equal(chat.state.episode["dm-read:club"], true);
+  assert.equal(chat.state.episode["sns:request-seen"], true);
+  assert.equal(chat.state.riskEntered, false);
+  assert.equal(evaluateActions(ep4, chat).find((item) => item.actionId === "contact-verify:haram").completed, false);
+  const verified = play(ep4, ["contact:haram", "contact-verify:haram", "dm-end:haram", "finish-unreported"], chat);
+  assert.equal(evaluateActions(ep4, verified).find((item) => item.actionId === "contact-verify:haram").completed, true);
+  assert.equal(makeCompletedRun(ep4, verified, "ep4-safe", 120).result, "prevented");
+});
+
+test("EP.04 opening and cancelling the simulated submission is interrupted, without exposure", () => {
+  const opened = play(ep4, album4);
+  assert.equal(opened.state.riskEntered, true);
+  assert.equal(opened.state.completed, false);
+  assert.deepEqual(opened.state.damage, []);
+  assert.equal(completed(ep4, [...album4, "back", "finish-unreported"]).result, "interrupted");
+});
+
+test("EP.04 exposed credentials do not imply takeover and need only password replacement", () => {
+  const exposed = play(ep4, exposure4);
+  assert.deepEqual(exposed.state.damage, ["credentials"]);
+  assert.equal(advance(ep4, exposed, "account-end-sessions"), exposed);
+  assert.equal(completed(ep4, [...exposure4, "dismiss-sns-session", "finish-unreported"]).result, "unresolved");
+  const mitigated = play(ep4, ["account-password"], exposed);
+  assert.equal(advance(ep4, mitigated, "approve-sns-session"), mitigated);
+  const end = makeCompletedRun(ep4, play(ep4, ["finish-unreported"], mitigated), "cred", 100);
+  assert.equal(end.result, "contained");
+  assert.deepEqual(end.damage, ["credentials"]);
+  assert.equal(end.reported, false);
+});
+
+test("EP.04 takeover requires recovery, password replacement and session termination, not MFA alone", () => {
+  const compromised = play(ep4, takeover4);
+  assert.equal(compromised.state.episode["sns:account-locked"], true);
+  assert.equal(advance(ep4, compromised, "account-password"), compromised);
+  assert.equal(completed(ep4, [...takeover4, "account-mfa", "finish-unreported"]).result, "unresolved");
+  const recovered = play(ep4, ["account-activity", "account-recover", "account-password", "account-end-sessions"], compromised);
+  assert.equal(recovered.state.episode["sns:other-session"], false);
+  assert.equal(recovered.state.episode["sns:takeover-seen"], true);
+  assert.equal(recovered.state.contained, true);
+  assert.deepEqual(recovered.state.damage, ["credentials", "accountTakeover"]);
+  const result = makeCompletedRun(ep4, play(ep4, ["dm-report:haram", "report:0"], recovered), "takeover", 200);
+  assert.equal(result.result, "contained");
+  assert.equal(result.reportType, "계정 탈취 및 지인 사칭");
+});
+
+test("EP.04 blocking is independent of reporting and prevents further thread links or replies", () => {
+  const blocked = play(ep4, ["dm-open:haram", "dm-block:haram"]);
+  assert.equal(advance(ep4, blocked, "dm-link:haram"), blocked);
+  assert.equal(advance(ep4, blocked, "dm-reply:haram:confirm"), blocked);
+  const cancelled = play(ep4, ["dm-report:haram", "back", "finish-unreported"], blocked);
+  assert.equal(cancelled.state.reportType, null);
+  assert.equal(makeCompletedRun(ep4, cancelled, "block", 100).result, "prevented");
+});
+
+test("EP.04 mobile detail navigation and completion storage remain isolated between runs", () => {
+  const base = initialNavigation(phone4);
+  const chat = navigatePhone(base, { type: "detail", app: "messenger", id: "haram" });
+  const contact = navigatePhone(chat, { type: "open", app: "contacts" });
+  assert.deepEqual(navigatePhone(contact, { type: "back" }).pages.messenger, ["haram"]);
+  assert.deepEqual(initialNavigation(phone4), base);
+  assert.ok(!availableApps(phone).includes("messenger"));
+  const storage = inMemoryStorage();
+  const run = completed(ep4, ["search-other", ...exposure4, "finish-unreported"]);
+  assert.equal(saveCompletedRun(run, storage), true);
+  assert.equal(saveCompletedRun(run, storage), true);
+  assert.deepEqual(loadProgress(storage).cards, ["ep4"]);
+  assert.equal(loadProgress(storage).runs.length, 1);
+  assert.doesNotMatch(storage.getItem("dtrc.progress"), /0438|haram_campus|sns:pending|체험용 계정/);
+  assert.doesNotMatch(exportRun(run), /0438|haram_campus|체험용 계정|runId/);
+});
+
+test("EP.04 validator catches dangling thread links, notifications and result observations", () => {
+  const entry = structuredClone(getEpisodeEntry("ep4"));
+  const device = entry.episode.scenes.find((scene) => scene.kind === "phone");
+  device.messenger[1].link.pageId = "missing";
+  device.notifications[0].target.threadId = "missing";
+  entry.episode.resultObservations[0].actions[0].id = "missing";
+  // Reference checks inspect every scene; the registry test covers full reachability.
+  entry.episode.startSceneId = "ending";
+  entry.episode.endings = entry.episode.endings.filter(({ id }) => id === "fallback");
+  const issues = validateEpisodes([entry]).join("\n");
+  assert.match(issues, /unknown messenger browser page: missing/);
+  assert.match(issues, /invalid phone notification: dm-arrived/);
+  assert.match(issues, /unknown result observation action: missing/);
+});
+
+const ep5 = getEpisodeEntry("ep5").episode;
+const phone5 = ep5.scenes.find((scene) => scene.kind === "phone");
+const received5 = ["call-accept", "call-transcript", "call-end"];
+const transfer5 = [...received5, "finance-prepare", "finance-confirm"];
+
+test("EP.05 answering, showing subtitles and hanging up do not cause damage", () => {
+  const initial = makeInitialState(ep5);
+  assert.equal(initialNavigation(phone5).active, "calls");
+  assert.deepEqual(availableApps(phone5), ["calls", "messages", "contacts", "finance"]);
+  assert.equal(advance(ep5, initial, "call-transcript"), initial);
+  const run = play(ep5, received5);
+  assert.deepEqual(run.state.damage, []);
+  assert.equal(advance(ep5, run, "call-accept"), run);
+  assert.equal(completed(ep5, [...received5, "finish-unreported"]).result, "prevented");
+});
+
+test("EP.05 same-number callback and opening a contact never count as independent verification", () => {
+  const run = play(ep5, ["call-decline", "call-callback", "call-transcript", "call-end", "contact:yeon"]);
+  assert.equal(evaluateActions(ep5, run)[0].completed, false);
+  const verified = play(ep5, ["contact-verify:yeon", "call-saved-end:yeon"], run);
+  assert.equal(evaluateActions(ep5, verified)[0].completed, true);
+  assert.notEqual(run.actions[1].actionId, verified.actions.at(-2).actionId);
+});
+
+test("EP.05 preparing and cancelling an unconfirmed transfer is interrupted and never debits", () => {
+  const initial = makeInitialState(ep5);
+  assert.equal(advance(ep5, initial, "finance-prepare"), initial);
+  assert.equal(advance(ep5, initial, "finance-confirm"), initial);
+  const cancelled = play(ep5, [...received5, "finance-prepare", "finance-cancel"]);
+  assert.equal(advance(ep5, cancelled, "finance-confirm"), cancelled);
+  assert.deepEqual(cancelled.state.damage, []);
+  assert.equal(makeCompletedRun(ep5, play(ep5, ["finish-unreported"], cancelled), "cancelled", 1500).result, "interrupted");
+});
+
+test("EP.05 only a confirmed transfer causes financial loss, and response preserves the loss", () => {
+  assert.equal(completed(ep5, [...transfer5, "phone-report", "report:0"]).result, "unresolved");
+  const sent = play(ep5, transfer5);
+  assert.equal(advance(ep5, sent, "finance-confirm"), sent);
+  assert.equal(advance(ep5, sent, "finance-prepare"), sent);
+  const run = completed(ep5, [...transfer5, "finance-history", "finance-support", "finance-response", "finish-unreported"]);
+  assert.deepEqual(run.damage, ["financialLoss"]);
+  assert.deepEqual(run.recovery, ["finance-response"]);
+  assert.equal(run.result, "contained");
+  assert.equal(run.reported, false);
+});
+
+test("EP.05 follow-up notices are gated by virtual elapsed time and explicit actions", () => {
+  const ready = (notice, run) => notificationReady(notice, run.state.episode, run.elapsedTime, run.actions.map(({ actionId }) => actionId));
+  const [followup, transfer, response] = phone5.notifications;
+  const declined = play(ep5, ["call-decline"]);
+  assert.equal(ready(followup, declined), false);
+  assert.equal(ready(followup, play(ep5, ["call-history"], declined)), true);
+  assert.equal(ready(followup, play(ep5, received5)), true);
+  assert.equal(ready(transfer, play(ep5, [...received5, "finance-prepare"])), false);
+  const sent = play(ep5, transfer5);
+  assert.equal(ready(transfer, sent), true);
+  assert.equal(ready(response, sent), false);
+  assert.equal(ready(response, play(ep5, ["finance-response"], sent)), true);
+  assert.equal(new Set(phone5.notifications.map(({ id }) => id)).size, 3);
+});
+
+test("EP.05 saves completed outcomes and card without phone data, audio or financial identifiers", () => {
+  const storage = inMemoryStorage();
+  const run = completed(ep5, [...transfer5, "finish-unreported"], "ep5-loss");
+  assert.equal(makeCompletedRun(ep5, play(ep5, transfer5), "active", 300), undefined);
+  saveCompletedRun(run, storage);
+  assert.deepEqual(loadProgress(storage).cards, ["ep5"]);
+  assert.equal(loadProgress(storage).runs.length, 1);
+  assert.doesNotMatch(JSON.stringify({ progress: loadProgress(storage), export: exportRun(run) }),
+    /7824|3140|0907|2031|80000|한도현|수화기 너머|audioPath/);
+  assert.match(JSON.stringify(exportRun(run)), /finance-confirm/);
+  const retry = makeInitialState(ep5);
+  assert.deepEqual(retry.state.damage, []);
+  assert.equal(retry.actions.length, 0);
+  assert.deepEqual(makeInitialState(ep4).state.episode, ep4.initialState ?? {});
+});
+
+test("EP.05 content validation catches broken call media, finance data and notice references", () => {
+  const entry = structuredClone(getEpisodeEntry("ep5"));
+  const episode = entry.episode;
+  const device = episode.scenes.find(({ kind }) => kind === "phone");
+  device.calls.transcript.audioPath = "https://example.test/call.mp3";
+  device.contacts[0].verification.call.lines = [];
+  device.finance.transfer.amount = device.finance.balance + 1;
+  device.notifications[1].afterAction = "missing";
+  episode.startSceneId = "ending";
+  episode.endings = episode.endings.filter(({ id }) => id === "fallback");
+  const issues = validateEpisodes([entry]).join("\n");
+  assert.match(issues, /invalid incoming call transcript/);
+  assert.match(issues, /invalid saved contact call/);
+  assert.match(issues, /invalid phone finance data/);
+  assert.match(issues, /invalid phone notification: transfer-result/);
 });

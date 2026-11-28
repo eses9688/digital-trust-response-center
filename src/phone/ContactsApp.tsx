@@ -2,11 +2,13 @@ import { useState } from "react";
 import type { PhoneContact } from "../types/types";
 import { touchButton } from "./PhoneShell";
 
-export function ContactsApp({ contacts, current, onOpen, onList }: {
+export function ContactsApp({ contacts, current, onOpen, onList, verified, onVerify }: {
   contacts: PhoneContact[];
   current?: PhoneContact;
   onOpen: (id: string) => void;
   onList: () => void;
+  verified: boolean;
+  onVerify: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
 
@@ -15,6 +17,10 @@ export function ContactsApp({ contacts, current, onOpen, onList }: {
     <p>{current.detail}</p>
     <p className="break-all text-cyan-300">{current.number}</p>
     <p className="text-sm text-slate-400">가상 연락처 · 전화 연결 없음</p>
+    {current.verification && (verified && !current.verification.call
+      ? <p role="status" className="rounded-xl bg-slate-900 p-3">{current.verification.response}</p>
+      : <button className={touchButton + " border border-slate-700 text-left"}
+          onClick={() => onVerify(current.id)}>{current.verification.prompt}</button>)}
     <button className={touchButton + " justify-self-start"} onClick={onList}>연락처 목록</button>
   </section>;
 
