@@ -7,6 +7,7 @@ import type { Episode } from "../types/types";
 import { getEpisodePresentation } from "../data/episodePresentation";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
+import { RealWorldGuidance } from "./RealWorldGuidance";
 
 type Props = {
   episode: Episode;
@@ -60,6 +61,8 @@ function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
           <div><dt className="font-bold">추가 피해 완화</dt><dd>{run.damage.length === 0 ? "해당 없음" : run.contained ? "필요한 대응 완료" : "필요한 대응 남음"}</dd></div>
           <div><dt className="font-bold">모의 신고</dt><dd>{run.reported ? run.reportType : "신고하지 않음"}</dd></div>
         </dl>
+
+        <RealWorldGuidance run={run} />
 
         {episode.resultObservations && <dl className="grid gap-3 rounded-xl bg-slate-900 p-4 sm:grid-cols-2">
           {episode.resultObservations.map((item) => {
