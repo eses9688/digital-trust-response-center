@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { CompletedRun, EndingDef, RecommendedAction } from "../engine/types";
 import { damageLabels } from "../engine/types";
-import { exportRun, saveCompletedRun } from "../storage/storage";
+import { exportRun, loadCollectedCards, saveCompletedRun } from "../storage/storage";
 import type { Episode } from "../types/types";
+import { getEpisodePresentation } from "../data/episodePresentation";
 import Screen from "../components/Screen";
 import Button from "../components/Button";
 
@@ -17,6 +18,8 @@ type Props = {
 
 function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
   const navigate = useNavigate();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [alreadyCollected] = useState(() => loadCollectedCards().includes(run.episodeId));
   const [saved, setSaved] = useState<boolean | null>(null);
   const explanations = [...ending.whyFooled, ...run.damage.flatMap((type) => {
     const detail = ending.damageExplanation?.[type];
@@ -29,6 +32,11 @@ function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
     const timer = window.setTimeout(() => setSaved(success), 0);
     return () => window.clearTimeout(timer);
   }, [run]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    heading.current?.focus({ preventScroll: true });
+  }, []);
 
   function downloadRun() {
     const url = URL.createObjectURL(new Blob([exportRun(run)], { type: "application/json" }));
@@ -43,8 +51,8 @@ function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
     <Screen>
       <div className="flex flex-col gap-6">
         <header className="space-y-2">
-          <p className="text-cyan-300">{episode.title}</p>
-          <h1 className="text-2xl font-bold text-slate-100">{ending.title}</h1>
+          <p className="text-cyan-300">{getEpisodePresentation(episode.id)?.title ?? episode.title}</p>
+          <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold text-slate-100">{ending.title}</h1>
           <p>{ending.incidentSummary}</p>
         </header>
         <dl className="grid gap-3 rounded-xl bg-slate-900 p-4 sm:grid-cols-3">
@@ -65,17 +73,6 @@ function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
           })}
         </dl>}
 
-        <section>
-          <h2 className="font-bold mb-2">행동 타임라인</h2>
-          <ol className="list-decimal pl-5 space-y-1">
-            {run.actions.map((action) => (
-              <li key={action.sequence}>
-                {action.label}{action.reportType && ` (${action.reportType})`}
-                {run.damage.length > 0 && <span className="text-slate-400 text-sm"> · {action.timing === "after_damage" ? "피해 이후" : "피해 발생 전"}</span>}
-              </li>
-            ))}
-          </ol>
-        </section>
         <div className="grid gap-4 sm:grid-cols-2">
           {[true, false].map((completed) => {
             const items = feedback.filter((item) => item.completed === completed);
@@ -106,14 +103,32 @@ function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
         <section className="rounded-xl border border-cyan-800 bg-slate-900 p-4">
           <h2 className="font-bold">{episode.learningCard.cardTitle}</h2>
           <p role="status">{saved === false ? "브라우저에 완료 기록과 카드를 저장하지 못했습니다."
-            : saved ? "학습 카드가 도감에 등록되었습니다." : "완료 기록과 학습 카드를 저장하는 중입니다."}</p>
+            : saved ? (alreadyCollected ? "완료 기록을 저장했습니다. 이미 보유한 학습 카드입니다." : "학습 카드가 도감에 등록되었습니다.")
+              : "완료 기록과 학습 카드를 저장하는 중입니다."}</p>
         </section>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={onRetry}>다시 체험하기</Button>
-          <Button variant="ghost" onClick={() => navigate("/dashboard")}>다른 에피소드 체험하기</Button>
+          <Button onClick={() => navigate("/dashboard")}>다른 에피소드 체험하기</Button>
+          <Button variant="ghost" onClick={onRetry}>다시 체험하기</Button>
           <Button variant="ghost" onClick={() => navigate("/collection")}>학습 카드 도감</Button>
-          <Button variant="ghost" onClick={downloadRun}>익명 기록 JSON 내보내기</Button>
         </div>
+        <details className="group rounded-xl border border-slate-700 bg-slate-900/60">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 [&::-webkit-details-marker]:hidden">
+            <span className="font-semibold">행동 기록 <span className="ml-1 text-sm font-normal text-slate-400">{run.actions.length}건</span></span>
+            <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5"
+              className="shrink-0 text-cyan-300 group-open:rotate-180" aria-hidden="true"><path d="m5 8 5 5 5-5" /></svg>
+          </summary>
+          <div className="border-t border-slate-800 px-4 py-4">
+            <ol className="list-decimal pl-5 space-y-1">
+              {run.actions.map((action) => (
+                <li key={action.sequence}>
+                  {action.label}{action.reportType && ` (${action.reportType})`}
+                  {run.damage.length > 0 && <span className="text-slate-400 text-sm"> · {action.timing === "after_damage" ? "피해 이후" : "피해 발생 전"}</span>}
+                </li>
+              ))}
+            </ol>
+            <Button variant="ghost" className="mt-3" onClick={downloadRun}>익명 기록 JSON 내보내기</Button>
+          </div>
+        </details>
       </div>
     </Screen>
   );

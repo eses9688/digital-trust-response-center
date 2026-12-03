@@ -1,5 +1,7 @@
-import { useEffect, useReducer, useState } from "react";
+import { useReducer, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { EpisodeIntro } from "./EpisodeIntro";
+import type { EpisodeCatalogEntry } from "../types/types";
 import { getEpisodeEntry } from "../data/episodeCatalog";
 import { advance, evaluateActions, makeCompletedRun, makeInitialState, resolveEnding } from "../engine/gameEngine";
 import type { Episode } from "../types/types";
@@ -18,9 +20,8 @@ import BrowserSceneView from "../scenes/BrowserSceneView";
 import Screen from "../components/Screen";
 import PhoneSceneView from "../phone/PhoneSceneView";
 
-function EpisodeRun({ episode, episodeNumber, onRetry }: {
+function EpisodeRun({ episode, onRetry }: {
   episode: Episode;
-  episodeNumber: number;
   onRetry: () => void;
 }) {
   const navigate = useNavigate();
@@ -36,13 +37,7 @@ function EpisodeRun({ episode, episodeNumber, onRetry }: {
     episode,
     (selected) => ({ run: makeInitialState(selected), durationMs: 0 }),
   );
-  const [showIntro, setShowIntro] = useState(true);
   const [notificationShown, setNotificationShown] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setShowIntro(false), 1500);
-    return () => clearTimeout(timer);
-  }, []);
 
   const { run } = session;
   const scene = episode.scenes.find((item) => item.id === run.sceneId);
@@ -57,18 +52,6 @@ function EpisodeRun({ episode, episodeNumber, onRetry }: {
 
   function abandon() {
     if (window.confirm("체험을 중단하면 이번 회차는 기록되지 않습니다. 나갈까요?")) navigate("/dashboard");
-  }
-
-  if (showIntro) {
-    return (
-      <Screen>
-        <div className="flex flex-col items-center justify-center min-h-[70vh] text-center gap-3">
-          <p className="text-cyan-400 text-sm">Episode {String(episodeNumber).padStart(2, "0")}</p>
-          <h1 className="text-slate-100 font-bold text-2xl">{episode.title}</h1>
-          <p className="text-slate-300">{episode.introNotice ?? "체험을 시작합니다."}</p>
-        </div>
-      </Screen>
-    );
   }
 
   if (!scene) {
@@ -152,10 +135,23 @@ function EpisodeRun({ episode, episodeNumber, onRetry }: {
   );
 }
 
+function EpisodeExperience({ entry, episode }: { entry: EpisodeCatalogEntry; episode: Episode }) {
+  const [showIntro, setShowIntro] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  if (showIntro) return <EpisodeIntro entry={entry} onStart={() => {
+    window.scrollTo(0, 0);
+    setShowIntro(false);
+  }} />;
+  return <EpisodeRun key={attempt} episode={episode}
+    onRetry={() => {
+      window.scrollTo(0, 0);
+      setAttempt((value) => value + 1);
+    }} />;
+}
+
 function EpisodePlayer() {
   const navigate = useNavigate();
   const { episodeId } = useParams();
-  const [attempt, setAttempt] = useState(0);
   const entry = getEpisodeEntry(episodeId ?? "");
   if (!entry?.episode) {
     return <Screen>
@@ -163,8 +159,7 @@ function EpisodePlayer() {
       <button onClick={() => navigate("/dashboard")}>에피소드 선택으로 돌아가기</button>
     </Screen>;
   }
-  return <EpisodeRun key={`${entry.id}:${attempt}`} episode={entry.episode}
-    episodeNumber={entry.episodeNumber} onRetry={() => setAttempt((value) => value + 1)} />;
+  return <EpisodeExperience key={entry.id} entry={entry} episode={entry.episode} />;
 }
 
 export default EpisodePlayer;

@@ -842,3 +842,13 @@ EP.05에서는 별도 채널 확인, 대화·알림·가상 계정 활동을 재
 가상 서비스 정보 페이지를 연 뒤 가상 금융 앱에서만 모의 투자를 준비할 수 있다. 준비 전 종료는 예방, 준비 후 취소 또는 확정 전 종료는 중단으로 분류한다. 확정 후에는 금전 피해를 기록하며 금융기관 피해 대응 요청 여부에 따라 대응 완료와 미해결로 나뉜다. 피해 기록은 보존되며 모의 요청 접수를 지급정지나 환급 확정으로 표시하지 않는다. 신고는 선택이고 정상 엔딩에는 학습 카드를 지급한다. 완료 기록과 JSON에는 기존 행동 ID·상태만 저장하며 자막, 미디어, 검색 입력과 가상 계좌 상세는 포함하지 않는다.
 
 공식 교육 자료는 [미국 SEC AI와 투자 사기 안내](https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/artificial-intelligence-fraud), [미국 SEC 투자 전문가·회사 사칭 안내](https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/beware-fraudsters-impersonating-investment-professionals-and-firms-investor-alert), [경찰청 피해구제 안내](https://ecrm.police.go.kr/minwon/crs/quick/vichelp)를 참고했다. 실제 서비스에 접속하거나 개인정보를 입력하는 단계는 없다.
+
+## 32. Phase 6 UI 리디자인 · Step 1~3
+
+타깃은 보안 전문 지식이 없는 20대 대학생과 청년층이다. 기존 타이틀은 게임의 설정과 메뉴가 드러나지 않았고, 에피소드 선택은 작고 불균형한 카드와 하단 시작 버튼에 의존했다. 기존 도입은 짧은 시간 뒤 자동으로 사라졌다.
+
+이번 단계에서는 타이틀, 에피소드 선택, 도입 화면에만 `dtrc-outer` 범위의 다크 네이비와 시안 토큰을 적용한다. DTRC 심볼, 서비스 이름, 게임 소개 모달, 공용 버튼과 아이콘, 진행률, 여섯 장의 16:9 SVG 일러스트를 사용한다. 타이틀과 썸네일은 기하학적 그래픽과 조명 참고를 바탕으로 제작했다. 타이포그래피는 시스템에 설치된 Pretendard·Noto Sans KR·Space Grotesk 계열과 로컬 대체 폰트를 사용한다. 짧은 등장 효과는 기기의 동작 감소 설정을 따른다.
+
+에피소드 카드에서 직접 진입하며 제목, 소개와 일러스트는 별도의 표현 데이터로 관리한다. 표시 근거가 정의되지 않은 기존 별점은 선택 화면에서 제거한다. 완료한 에피소드 수는 기존 완료 기록에서 고유 Episode ID 기준으로 계산한다. 도입은 플레이어가 직접 시작하거나 건너뛰며 결과 화면의 재도전은 즉시 플레이로 돌아간다.
+
+가상 PC와 스마트폰, 앱별 디자인과 전체 통합 연출은 Step 4 이후 범위다. 결과와 학습 카드 디자인, 사건 기록, 사운드·환경설정 및 전체 통합 검증은 각각 해당 단계에서 진행한다. 타이틀과 선택 화면의 사건 기록·환경설정 메뉴는 이번 단계에서 예정 상태다. 외부 에셋과 음성·영상은 추가하지 않았다.

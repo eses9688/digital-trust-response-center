@@ -1,3 +1,4 @@
+import "./outer.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Splash from "./pages/Splash";
 import Dashboard from "./pages/Dashboard";
