@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { HashRouter, Routes, Route } from "react-router-dom";
 import Splash from "./pages/Splash";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -11,7 +11,7 @@ import Collection from "./pages/Collection";
 
 function App() {
   return (
-    <BrowserRouter>
+    <HashRouter>
       <Routes>
         <Route path="/" element={<Splash />} />
         <Route path="/login" element={<Login />} />
@@ -23,7 +23,7 @@ function App() {
         <Route path="/learning/:caseId" element={<Learning />} />
         <Route path="/collection" element={<Collection />} />
       </Routes>
-    </BrowserRouter>
+    </HashRouter>
   );
 }
 
