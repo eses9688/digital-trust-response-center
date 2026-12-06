@@ -1,115 +1,66 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { DtrcHeader, DtrcIcon } from "../components/DtrcUi";
+import { EpisodeArtwork } from "../components/EpisodeArtwork";
 import { episodeCatalog, getEpisodeEntry } from "../data/episodeCatalog";
+import { getEpisodePresentation } from "../data/episodePresentation";
 import { loadCollectedCards } from "../storage/storage";
-import Screen from "../components/Screen";
-import Button from "../components/Button";
 
 function Collection() {
-  const navigate = useNavigate();
-  const [collected] = useState(() => loadCollectedCards());
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [collected] = useState(loadCollectedCards);
+  const [openId, setOpenId] = useState<string>();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const playable = episodeCatalog.filter(({ episode }) => episode);
+  const count = playable.filter(({ id }) => collected.includes(id)).length;
+  const episode = openId ? getEpisodeEntry(openId)?.episode : undefined;
+  const presentation = openId ? getEpisodePresentation(openId) : undefined;
 
-  const openEpisode = openId ? getEpisodeEntry(openId)?.episode : undefined;
-  const collectibleCount = episodeCatalog.filter((e) => e.episode).length;
-
-  return (
-    <Screen>
-      <div className="flex flex-col gap-6">
-        <button
-          onClick={() => navigate("/dashboard")}
-          className="text-slate-500 text-sm hover:text-slate-300 cursor-pointer self-start"
-        >
-          ← 대시보드
-        </button>
-
-        <div>
-          <p className="text-cyan-400 text-xs tracking-[0.2em] mb-2">CARD COLLECTION</p>
-          <h1 className="text-2xl font-bold text-slate-100 mb-1">학습 카드 도감</h1>
-          <p className="text-slate-400 text-sm">
-            수집 <span className="text-cyan-400 font-bold">{episodeCatalog.filter((entry) => entry.episode && collected.includes(entry.id)).length}</span> /{" "}
-            {collectibleCount}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {episodeCatalog.map((entry) => {
-            const has = entry.episode && collected.includes(entry.id);
-            return (
-              <button
-                key={entry.id}
-                onClick={() => has && setOpenId(entry.id)}
-                className={`rounded-xl p-4 border text-center transition-all duration-200 ${
-                  has
-                    ? "bg-slate-900 border-cyan-700 hover:border-cyan-500 cursor-pointer"
-                    : "bg-slate-900 border-slate-800"
-                }`}
-              >
-                {has ? (
-                  <>
-                    <p className="text-3xl mb-2">{entry.icon}</p>
-                    <p className="text-slate-100 text-sm font-bold leading-tight">
-                      {entry.title}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-3xl mb-2 opacity-30">❔</p>
-                    <p className="text-slate-600 text-sm">
-                      {!entry.episode ? "준비중" : "미획득"}
-                    </p>
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {openEpisode?.learningCard && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center px-6"
-          onClick={() => setOpenId(null)}
-        >
-          <div
-            className="bg-slate-900 border border-slate-800 rounded-xl p-6 w-full max-w-sm"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-cyan-400 text-xs tracking-widest mb-2">LEARNING CARD</p>
-            <p className="text-slate-100 font-bold text-lg mb-4">
-              {openEpisode.learningCard.cardTitle}
-            </p>
-
-            <p className="text-red-400 text-xs tracking-wide mb-2">왜 위험했나</p>
-            <ul className="flex flex-col gap-1 mb-4">
-              {openEpisode.learningCard.whyDangerous.map((reason, i) => (
-                <li key={i} className="text-slate-300 text-sm">
-                  • {reason}
-                </li>
-              ))}
-            </ul>
-
-            <p className="text-emerald-400 text-xs tracking-wide mb-2">예방법</p>
-            <ul className="flex flex-col gap-1 mb-4">
-              {openEpisode.learningCard.prevention.map((tip, i) => (
-                <li key={i} className="text-cyan-300 text-sm">
-                  ✓ {tip}
-                </li>
-              ))}
-            </ul>
-
-            <p className="text-slate-500 text-xs mb-5">
-              {openEpisode.learningCard.reference}
-            </p>
-
-            <Button variant="ghost" className="w-full" onClick={() => setOpenId(null)}>
-              닫기
-            </Button>
-          </div>
-        </div>
-      )}
-    </Screen>
-  );
+  return <div className="dtrc-outer">
+    <DtrcHeader />
+    <main className="dtrc-catalog">
+      <Link className="dtrc-back" to="/dashboard">‹ 에피소드 선택</Link>
+      <div className="dtrc-catalog-top"><div><h1>학습 카드 도감</h1>
+        <p className="dtrc-muted">수집 {count} / {playable.length}</p></div></div>
+      <ul className="dtrc-grid">
+        {playable.map((entry) => {
+          const owned = collected.includes(entry.id);
+          const art = getEpisodePresentation(entry.id);
+          return <li className="dtrc-card" key={entry.id}>
+            <button className="dtrc-card-link w-full text-left disabled:cursor-default" disabled={!owned}
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                setOpenId(entry.id);
+                dialog.current?.showModal();
+              }}>
+              <EpisodeArtwork art={art?.art ?? ""} accent={art?.accent ?? "#78c9fd"} />
+              <div className="dtrc-card-content w-full">
+                <div className="dtrc-card-meta"><span>LEARNING CARD {String(entry.episodeNumber).padStart(2, "0")}</span>
+                  {owned && <span className="dtrc-complete"><DtrcIcon name="check" />획득</span>}
+                </div>
+                <h2>{owned ? entry.episode?.learningCard.cardTitle : "미획득"}</h2>
+                <p>{art?.title ?? entry.title}</p>
+              </div>
+            </button>
+          </li>;
+        })}
+      </ul>
+      <dialog className="dtrc-dialog" ref={dialog} aria-labelledby="card-title" onClose={() => trigger.current?.focus()}>
+        <form method="dialog">
+          {episode && <>
+            <EpisodeArtwork art={presentation?.art ?? ""} accent={presentation?.accent ?? "#78c9fd"} />
+            <h2 id="card-title">{episode.learningCard.cardTitle}</h2>
+            <section><h3 className="font-semibold">주요 위험</h3>
+              <ul className="list-disc pl-5">{episode.learningCard.whyDangerous.map((text) => <li key={text}>{text}</li>)}</ul></section>
+            <section><h3 className="font-semibold">예방과 대응</h3>
+              <ul className="list-disc pl-5">{episode.learningCard.prevention.map((text) => <li key={text}>{text}</li>)}</ul></section>
+            <p className="text-sm">{episode.learningCard.reference}</p>
+          </>}
+          <button className="dtrc-button dtrc-secondary" autoFocus>닫기</button>
+        </form>
+      </dialog>
+    </main>
+  </div>;
 }
 
 export default Collection;

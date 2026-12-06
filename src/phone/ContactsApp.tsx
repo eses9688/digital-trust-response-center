@@ -37,6 +37,7 @@ export function ContactsApp({ contacts, current, onOpen, onList, verified, onVer
     </label>
     {matches.length === 0 && <p className="text-slate-400">검색 결과가 없습니다.</p>}
     {matches.map((contact) => <button key={contact.id} onClick={() => onOpen(contact.id)}
-      className={touchButton + " bg-slate-900 text-left"}>{contact.name}</button>)}
+      className={touchButton + " flex items-center gap-3 bg-slate-900 text-left"}>
+      <span className="device-avatar" aria-hidden="true">{contact.name.slice(0, 1)}</span>{contact.name}</button>)}
   </section>;
 }

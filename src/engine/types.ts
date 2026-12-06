@@ -90,6 +90,7 @@ export type TimeEventDef = {
 
 export type CompletedRun = {
   runId: string;
+  completedAt?: string;
   episodeId: string;
   endingId: string;
   result: ResultType;

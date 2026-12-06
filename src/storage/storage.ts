@@ -67,7 +67,7 @@ export function saveCompletedRun(run: CompletedRun, storage?: StorageAccess): bo
     if (progress.runs.some((entry) => entry.runId === run.runId)) return true;
     target.setItem(STORAGE_KEY, JSON.stringify({
       version: VERSION,
-      runs: [...progress.runs, run],
+      runs: [...progress.runs, { ...run, completedAt: new Date().toISOString() }],
       cards: [...new Set([...progress.cards, run.episodeId])],
     }));
     return true;

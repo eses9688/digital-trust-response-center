@@ -2,9 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { callActive, callRinging } from "../engine/phoneActions";
 import type { EpisodeState, UserAction } from "../engine/types";
 import type { CallTranscript, PhoneCall, PhoneContact } from "../types/types";
+import { DeviceIcon } from "../components/DeviceIcon";
+import { usePreferences } from "../storage/preferences";
 import { touchButton } from "./PhoneShell";
 
 function Transcript({ data }: { data: CallTranscript }) {
+  const { muted, masterVolume, voiceVolume, captions } = usePreferences();
+  const volume = masterVolume * voiceVolume;
+  const [showCaptions, setShowCaptions] = useState(false);
+  const [mediaFailed, setMediaFailed] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   const [playback, setPlayback] = useState<"idle" | "playing" | "paused" | "unavailable">("idle");
@@ -19,6 +25,8 @@ function Transcript({ data }: { data: CallTranscript }) {
       }
     };
   }, []);
+
+  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume; }, [volume]);
 
   function toggleSpeech() {
     const speech = window.speechSynthesis;
@@ -36,6 +44,7 @@ function Transcript({ data }: { data: CallTranscript }) {
     const item = new SpeechSynthesisUtterance(data.lines.join(" "));
     item.voice = voice;
     item.lang = voice.lang;
+    item.volume = volume;
     function finish(failed: boolean) {
       if (utterance.current !== item) return;
       utterance.current = null;
@@ -54,13 +63,16 @@ function Transcript({ data }: { data: CallTranscript }) {
 
   return <section aria-label="통화 자막" className="grid gap-2 rounded-xl bg-slate-900 p-3">
     <h3 className="font-bold">통화 자막</h3>
-    {data.lines.map((line, index) => <p key={index}>{line}</p>)}
+    {captions || showCaptions || !data.audioPath || mediaFailed
+      ? data.lines.map((line, index) => <p key={index}>{line}</p>)
+      : <button className={touchButton} onClick={() => setShowCaptions(true)}>자막 표시</button>}
     {data.audioPath
-      ? <audio ref={audioRef} controls preload="none" src={data.audioPath} aria-label="통화 음성"
-          className="w-full min-w-0" onError={() => setPlayback("unavailable")} />
-      : <button className={touchButton + " border border-slate-700"} onClick={toggleSpeech}>
+      ? <audio ref={audioRef} controls muted={muted} preload="none" src={data.audioPath} aria-label="통화 음성"
+          className="w-full min-w-0" onError={() => { setMediaFailed(true); setPlayback("unavailable"); }} />
+      : <button className={touchButton + " border border-slate-700"} onClick={toggleSpeech} disabled={muted || volume === 0}>
           {playback === "playing" ? "낭독 일시정지" : playback === "paused" ? "낭독 계속 재생" : "기기 음성으로 자막 듣기"}
         </button>}
+    {!data.audioPath && muted && <p className="text-sm text-slate-300">음성 낭독은 환경설정에서 음소거를 해제하면 이용할 수 있습니다.</p>}
     {playback === "unavailable" && <p role="status" className="text-sm text-slate-300">
       음성을 재생할 수 없습니다. 위 자막으로 통화를 확인할 수 있습니다.
     </p>}
@@ -96,11 +108,12 @@ export function CallApp({ call, state, actions, saved, history, onAction, onHist
     }}>확인 통화 종료</button>
   </section>;
 
-  if (ringing || active) return <section className="grid gap-3 rounded-2xl border border-slate-800 p-4 text-center">
+  if (ringing || active) return <section className="device-call grid gap-3 text-center">
     <p role="status" className="text-cyan-300">{ringing ? "수신 전화" : "모의 통화 중"}</p>
+    <span className="device-call-avatar"><DeviceIcon name="calls" /></span>
     <h2 className="text-xl font-bold">{call.caller}</h2>
     <p className="text-slate-300">{call.number}</p>
-    {ringing ? <div className="grid grid-cols-2 gap-2">
+    {ringing ? <div className="device-call-controls grid grid-cols-2 gap-2">
       <button className={touchButton + " bg-rose-950"} onClick={() => onAction("call-decline")}>전화 거절</button>
       <button className={touchButton + " bg-emerald-900"} onClick={() => onAction("call-accept")}>전화 받기</button>
     </div> : <>

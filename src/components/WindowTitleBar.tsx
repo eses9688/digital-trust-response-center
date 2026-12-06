@@ -1,33 +1,18 @@
-type Props = {
-  title: string;
-  onBack?: () => void;
-  onClose: () => void;
-};
+import { DeviceIcon } from "./DeviceIcon";
+
+type Props = { title: string; onBack?: () => void; onClose: () => void };
 
 function WindowTitleBar({ title, onBack, onClose }: Props) {
-  return (
-    <>
-      <div className="w-16">
-        {onBack && (
-          <button
-            onClick={onBack}
-            className="inline-flex min-h-11 items-center px-1 text-slate-300 text-sm sm:min-h-7 sm:text-xs cursor-pointer hover:text-slate-200"
-          >
-            ◀ 뒤로
-          </button>
-        )}
-      </div>
-      <span className="text-slate-500 text-xs">{title}</span>
-      <div className="w-16 flex justify-end">
-        <button
-          onClick={onClose}
-          className="inline-flex min-h-11 items-center px-1 text-slate-300 text-sm sm:min-h-7 sm:text-xs cursor-pointer hover:text-slate-200"
-        >
-          ✕ 닫기
-        </button>
-      </div>
-    </>
-  );
+  return <>
+    <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-100">
+      <span className="block size-5 shrink-0 text-cyan-300"><DeviceIcon name={title === "브라우저" ? "browser" : "mail"} /></span>
+      <span className="truncate">{title}</span>
+    </div>
+    <div className="flex shrink-0 gap-1 text-sm text-slate-300">
+      {onBack && <button onClick={onBack} className="min-h-11 rounded-md px-2 hover:bg-slate-700">‹ 뒤로</button>}
+      <button onClick={onClose} className="min-h-11 rounded-md px-2 hover:bg-slate-700">✕ 닫기</button>
+    </div>
+  </>;
 }
 
 export default WindowTitleBar;

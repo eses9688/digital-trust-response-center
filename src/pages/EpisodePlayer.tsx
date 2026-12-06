@@ -18,6 +18,8 @@ import ResponseSceneView from "../scenes/ResponseSceneView";
 import InstallSceneView from "../scenes/InstallSceneView";
 import BrowserSceneView from "../scenes/BrowserSceneView";
 import Screen from "../components/Screen";
+import { playEffect } from "../components/sound";
+import { loadCollectedCards } from "../storage/storage";
 import PhoneSceneView from "../phone/PhoneSceneView";
 
 function EpisodeRun({ episode, onRetry }: {
@@ -43,6 +45,13 @@ function EpisodeRun({ episode, onRetry }: {
   const scene = episode.scenes.find((item) => item.id === run.sceneId);
 
   function handleAdvance(actionId: string) {
+    if (actionId.startsWith("finish-") || actionId.startsWith("report:")) {
+      void playEffect(loadCollectedCards().includes(episode.id) ? "transition" : "card");
+    } else if (actionId === "call-end" || actionId.startsWith("call-saved-end:")) {
+      void playEffect("hangup");
+    } else {
+      void playEffect("click");
+    }
     dispatch({ actionId, durationMs: Math.round(performance.now() - startedAt) });
   }
 
@@ -139,6 +148,7 @@ function EpisodeExperience({ entry, episode }: { entry: EpisodeCatalogEntry; epi
   const [showIntro, setShowIntro] = useState(true);
   const [attempt, setAttempt] = useState(0);
   if (showIntro) return <EpisodeIntro entry={entry} onStart={() => {
+    void playEffect(entry.id === "ep5" ? "ring" : entry.id === "ep1" ? "mail" : "message");
     window.scrollTo(0, 0);
     setShowIntro(false);
   }} />;

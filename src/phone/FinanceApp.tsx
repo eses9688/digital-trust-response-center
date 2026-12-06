@@ -64,8 +64,8 @@ export function FinanceApp({ data, selected, state, responded, onOpen, onBack, o
 
   return <section className="grid gap-3">
     <h2 className="text-lg font-bold">{data.name}</h2>
-    <div className="rounded-xl bg-slate-900 p-3">
-      <p className="text-sm text-slate-300">가상 계좌 · {data.account}</p>
+    <div className="device-balance rounded-xl p-4">
+      <p className="text-sm">가상 계좌 · {data.account}</p>
       <p className="mt-1 text-xl font-bold">{money.format(data.balance - (sent ? transfer.amount : 0))}원</p>
     </div>
     <button className={touchButton + " bg-slate-800"} onClick={() => onOpen("history")}>거래 내역 보기</button>

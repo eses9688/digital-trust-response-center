@@ -32,7 +32,7 @@ export function FeedApp({ posts, current, state, actions, active, canReport, onO
     <button className={secondary + " justify-self-start"} aria-pressed={savedOnly}
       onClick={() => setSavedOnly((value) => !value)}>저장한 게시물만 보기</button>
     {visiblePosts.map((item) => <article key={item.id} className="grid gap-2 rounded-xl border border-slate-800 bg-slate-900 p-3">
-      <p className="text-xs text-slate-300">{item.author.name} · {item.published}</p>
+      <p className="flex items-center gap-2 text-xs text-slate-300"><span className="device-avatar" aria-hidden="true">{item.author.name.slice(0, 1)}</span>{item.author.name} · {item.published}</p>
       <button className={touchButton + " px-1 text-left font-bold text-cyan-200"}
         onClick={() => onOpen(item.id)}>{item.title}</button>
       <p className="text-sm text-slate-200">{item.text}</p>

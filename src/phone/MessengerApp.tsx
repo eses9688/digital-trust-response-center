@@ -20,7 +20,7 @@ export function MessengerApp({ threads, thread, state, actions, canReport, onOpe
     <h2 className="text-lg font-bold">대화 목록</h2>
     {threads.map((entry) => <button key={entry.id} onClick={() => onOpen(entry.id)}
       className={touchButton + " min-w-0 border border-slate-800 bg-slate-900 text-left"}>
-      <span className="block font-bold">{entry.name}</span>
+      <span className="flex items-center gap-2 font-bold"><span className="device-avatar" aria-hidden="true">{entry.name.slice(0, 1)}</span>{entry.name}</span>
       <span className="block truncate text-slate-300">{entry.preview}</span>
       <span className="block text-xs text-slate-400">{state[messengerRead(entry.id)] ? "읽음" : "읽지 않음"}</span>
     </button>)}

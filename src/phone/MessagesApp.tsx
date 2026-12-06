@@ -23,7 +23,7 @@ export function MessagesApp({ messages, current, state, canReport, onOpen, onLis
       {messages.map((message) => <button key={message.id} onClick={() => onOpen(message.id)}
         className={touchButton + " min-w-0 border border-slate-800 bg-slate-900 text-left"}>
         <span className="flex flex-wrap justify-between gap-x-2">
-          <span className="font-bold">{message.sender}</span>
+          <span className="flex items-center gap-2 font-bold"><span className="device-avatar" aria-hidden="true">{message.sender.slice(0, 1)}</span>{message.sender}</span>
           <span className="text-xs text-slate-400">{message.time}</span>
         </span>
         <span className="my-1 block truncate text-slate-300">{message.text}</span>
@@ -40,7 +40,7 @@ export function MessagesApp({ messages, current, state, canReport, onOpen, onLis
       <h2 className="text-lg font-bold">{current.sender}</h2>
       <button className={touchButton} onClick={onList}>문자 목록</button>
     </div>
-    <article className="min-w-0 rounded-2xl bg-slate-900 p-4">
+    <article className="min-w-0 rounded-2xl rounded-tl-sm border border-slate-800 bg-slate-900 p-4">
       <p className="mb-2 text-xs text-slate-400">{current.time}</p>
       <p className="whitespace-pre-line wrap-anywhere leading-relaxed">{current.text}</p>
       {current.link && <button onClick={() => onLink(current)}

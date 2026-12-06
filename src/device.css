@@ -1,0 +1,77 @@
+.device-stage {
+  display: grid; place-items: center; min-height: 100dvh; padding: 1rem;
+  background: radial-gradient(ellipse at 50% 22%, #264452, #101b2a 55%, #070d17);
+}
+.device-session { width: min(100%, 27rem); }
+.device-controls {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem;
+  margin-bottom: .45rem; color: #d8e5f1; font-size: .8rem;
+}
+.device-controls button { min-height: 44px; padding: .3rem .65rem; border-radius: .5rem; background: #1d3042; }
+.device-controls button:hover { background: #2b4659; }
+.device-phone {
+  --device-bg: #f0f5fa; --device-ink: #192c3c; --device-surface: #fff; --device-line: #d6e2ec;
+  display: flex; flex-direction: column; overflow: hidden; height: min(810px, calc(100dvh - 6rem));
+  border: 7px solid #1a2937; border-radius: 2rem;
+  background: var(--device-bg); color: var(--device-ink);
+  box-shadow: 0 22px 70px #0007, 0 0 0 1px #496172;
+}
+.device-phone[data-screen="home"], .device-phone[data-screen="recent"], .device-phone[data-screen="calls"] {
+  --device-ink: #edf6ff; --device-surface: #192b45; --device-line: #3c526c;
+  background: radial-gradient(ellipse at 40% 18%, #415c89, transparent 65%), linear-gradient(148deg, #25395d, #101a31 75%);
+}
+.device-phone[data-screen="messages"], .device-phone[data-screen="contacts"] { --device-bg: #f0f6fb; }
+.device-phone[data-screen="feed"], .device-phone[data-screen="messenger"] { --device-bg: #f6f4fb; }
+.device-phone[data-screen="finance"], .device-phone[data-screen="account"] { --device-bg: #eef7f4; }
+.device-phone:not([data-screen="home"], [data-screen="recent"], [data-screen="calls"]) {
+  --color-slate-950: #e9f1f7; --color-slate-900: #fff; --color-slate-800: #e2ebf4;
+  --color-slate-700: #c2d3df; --color-slate-600: #506579; --color-slate-500: #4b657b;
+  --color-slate-400: #455d71; --color-slate-300: #374f63; --color-slate-200: #263e54; --color-slate-100: #192c3c;
+  --color-cyan-400: #005f75; --color-cyan-300: #006377; --color-cyan-200: #005568; --color-cyan-900: #c1e5ee;
+  --color-emerald-300: #006345; --color-emerald-900: #cbece0; --color-rose-300: #a52c47; --color-rose-950: #f8dce3;
+  --color-amber-200: #6f3a05; --color-amber-300: #754715; --color-amber-950: #fff0d4;
+}
+.device-status, .device-app-title { flex: none; padding: .65rem 1rem .4rem; }
+.device-status { display: flex; justify-content: space-between; align-items: center; font-size: .79rem; font-weight: 720; }
+.device-battery { display: inline-block; width: .95em; height: .55em; border-radius: 2px; background: currentColor; }
+.device-app-title { border-bottom: 1px solid var(--device-line); font-weight: 780; }
+.device-phone-content { flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; padding: .9rem; scrollbar-width: thin; }
+.device-nav { display: grid; grid-template-columns: repeat(3,1fr); flex: none; border-top: 1px solid var(--device-line); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--device-surface); }
+.device-nav button { display: grid; min-height: 44px; place-items: center; }
+.device-nav svg { width: 22px; height: 22px; }
+.device-controls button:focus-visible, .device-nav button:focus-visible, .device-icon-button:focus-visible { outline: 2px solid #23abc0; outline-offset: -3px; }
+.device-icon-button { display: grid; place-items: center; align-content: start; gap: .42rem; min-width: 0; padding: .25rem; font-size: .8rem; word-break: keep-all; }
+.device-icon-button:hover .device-icon-tile { filter: brightness(1.14); }
+.device-icon-tile { display: grid; place-items: center; width: 3.2rem; height: 3.2rem; color: white; border-radius: .95rem; background: linear-gradient(140deg, #638bb4, #345d96); box-shadow: 0 4px 9px #080e2659; position: relative; }
+.device-icon-tile svg { width: 1.65rem; height: 1.65rem; }
+.device-icon-tile:is([data-app="messages"], [data-app="calls"], [data-app="recovery"]) { background: linear-gradient(140deg,#319976,#15624d); }
+.device-icon-tile:is([data-app="messenger"], [data-app="feed"], [data-app="store"]) { background: linear-gradient(140deg,#8974ce,#534194); }
+.device-icon-tile:is([data-app="delivery"], [data-app="contacts"]) { background: linear-gradient(140deg,#ad7454,#864a31); }
+.device-icon-tile:is([data-app="finance"], [data-app="account"]) { background: linear-gradient(140deg,#258b95,#13566a); }
+.device-icon-tile:is([data-app="settings"], [data-app="installed"]) { background: linear-gradient(140deg,#617285,#39475a); }
+.device-badge { position: absolute; top: -.2rem; right: -.25rem; background: #b92d4a; color: #fff; font-size: .66rem; padding: .05rem .35rem; border-radius: 20px; }
+.device-clock { font-size: clamp(2rem, 8vw, 3.2rem); line-height: 1; font-weight: 780; letter-spacing: -.04em; margin: .65rem 0 .2rem; }
+.device-call { min-height: 55%; place-content: center; padding: 1.1rem .65rem; }
+.device-call-avatar { display: grid; place-items: center; margin: auto; width: 4.25rem; height: 4.25rem; border-radius: 50%; background: #5276a2; }
+.device-call-avatar svg { width: 2rem; height: 2rem; }
+.device-call-controls button { min-height: 58px; border-radius: 1.4rem; }
+.device-monitor-stage { background: radial-gradient(ellipse at 50% 28%,#25374d,#0a111e 66%); }
+.device-monitor { border-color: #405365; box-shadow: 0 25px 55px #0207139d; }
+.device-wallpaper { display: flex; flex-direction: column; height: 100%; background: linear-gradient(138deg,#283e69,#29646d 60%,#183050); }
+.device-taskbar { display: flex; align-items: center; gap: .35rem; padding: .25rem .55rem; flex-wrap: wrap; background: #0b1526e9; color: #e3eef9; }
+.device-taskbar button { padding: .35rem .55rem; min-height: 44px; font-size: .82rem; border-radius: .45rem; }
+.device-taskbar button:hover { background: #31465f; }
+.device-taskbar time { margin-left: auto; font-size: .74rem; }
+@media (max-width: 639px) {
+  .device-stage { display: block; padding: 0; }
+  .device-session { width: 100%; display: flex; flex-direction: column; height: 100dvh; }
+  .device-controls { margin: 0; padding: env(safe-area-inset-top, 0px) .35rem .2rem; }
+  .device-phone { flex: 1; min-height: 0; height: auto; border: 0; border-radius: 0; }
+}
+
+.device-avatar { display: inline-grid; place-items: center; flex: none; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: #d9eaf5; color: #305776; font-size: .72rem; font-weight: 800; }
+.device-phone[data-screen="messenger"] .device-avatar, .device-phone[data-screen="feed"] .device-avatar { background: #e7def8; color: #514078; }
+.device-balance { background: linear-gradient(135deg,#125a57,#224557); color: #fff; }
+.device-balance p:first-child { color: #ceece6; }
+.device-phone-content { overflow-wrap: anywhere; }
+.device-phone-content :where(button, a, input):focus-visible { outline-color: #087d98; }

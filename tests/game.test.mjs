@@ -665,3 +665,19 @@ test("EP.06 validator catches invalid feed references and media paths", () => {
   assert.match(issues, /invalid browser media/);
   assert.match(issues, /unknown recommended action prerequisite/);
 });
+
+test("case history timestamps new runs without backfilling legacy records or exposing dates in the export", () => {
+  const oldRun = completed(ep1, ["finish-unreported"], "legacy-history");
+  const newRun = completed(ep1, ["finish-unreported"], "new-history");
+  const storage = inMemoryStorage({
+    "dtrc.progress": JSON.stringify({ version: 1, runs: [oldRun], cards: ["ep1"] }),
+  });
+
+  assert.equal(saveCompletedRun(newRun, storage), true);
+  const [legacy, saved] = loadProgress(storage).runs;
+  assert.equal(legacy.completedAt, undefined);
+  assert.ok(Number.isFinite(Date.parse(saved.completedAt)));
+  assert.equal(saveCompletedRun(newRun, storage), true);
+  assert.equal(loadProgress(storage).runs[1].completedAt, saved.completedAt);
+  assert.equal(Object.hasOwn(JSON.parse(exportRun(saved)), "completedAt"), false);
+});

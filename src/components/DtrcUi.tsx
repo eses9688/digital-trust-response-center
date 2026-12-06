@@ -24,8 +24,8 @@ export function DtrcHeader({ about = false }: { about?: boolean }) {
     <Link to="/" className="dtrc-brand" aria-label="DTRC 메인 화면"><DtrcIcon name="brand" /><span>DTRC</span></Link>
     <nav aria-label="DTRC 메뉴" className="dtrc-menu">
       <Link to="/collection"><DtrcIcon name="collection" />학습 카드 도감</Link>
-      <button type="button" disabled><DtrcIcon name="archive" />사건 기록 <small>예정</small></button>
-      <button type="button" disabled><DtrcIcon name="settings" />환경설정 <small>예정</small></button>
+      <Link to="/history"><DtrcIcon name="archive" />사건 기록</Link>
+      <Link to="/settings"><DtrcIcon name="settings" />환경설정</Link>
       {about && <button type="button" ref={trigger} onClick={() => dialog.current?.showModal()}>
         <DtrcIcon name="info" />게임 소개
       </button>}

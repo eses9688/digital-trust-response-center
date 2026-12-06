@@ -5,7 +5,7 @@ import { damageLabels } from "../engine/types";
 import { exportRun, loadCollectedCards, saveCompletedRun } from "../storage/storage";
 import type { Episode } from "../types/types";
 import { getEpisodePresentation } from "../data/episodePresentation";
-import Screen from "../components/Screen";
+import { DtrcHeader } from "../components/DtrcUi";
 import Button from "../components/Button";
 import { RealWorldGuidance } from "./RealWorldGuidance";
 
@@ -49,10 +49,11 @@ function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
   }
 
   return (
-    <Screen>
-      <div className="flex flex-col gap-6">
-        <header className="space-y-2">
-          <p className="text-cyan-300">{getEpisodePresentation(episode.id)?.title ?? episode.title}</p>
+    <div className="dtrc-outer">
+      <DtrcHeader />
+      <main className="dtrc-result flex flex-col gap-5">
+        <header className="dtrc-result-hero" data-result={run.result}>
+          <p className="dtrc-eyebrow">{getEpisodePresentation(episode.id)?.title ?? episode.title}</p>
           <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold text-slate-100">{ending.title}</h1>
           <p>{ending.incidentSummary}</p>
         </header>
@@ -103,7 +104,7 @@ function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
             </details>
           )}
         </section>
-        <section className="rounded-xl border border-cyan-800 bg-slate-900 p-4">
+        <section className={"rounded-xl border border-cyan-800 bg-slate-900 p-4" + (saved && !alreadyCollected ? " dtrc-reward" : "")}>
           <h2 className="font-bold">{episode.learningCard.cardTitle}</h2>
           <p role="status">{saved === false ? "브라우저에 완료 기록과 카드를 저장하지 못했습니다."
             : saved ? (alreadyCollected ? "완료 기록을 저장했습니다. 이미 보유한 학습 카드입니다." : "학습 카드가 도감에 등록되었습니다.")
@@ -113,6 +114,7 @@ function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
           <Button onClick={() => navigate("/dashboard")}>다른 에피소드 체험하기</Button>
           <Button variant="ghost" onClick={onRetry}>다시 체험하기</Button>
           <Button variant="ghost" onClick={() => navigate("/collection")}>학습 카드 도감</Button>
+          <Button variant="ghost" onClick={() => navigate("/history")}>사건 기록 확인</Button>
         </div>
         <details className="group rounded-xl border border-slate-700 bg-slate-900/60">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 [&::-webkit-details-marker]:hidden">
@@ -132,8 +134,8 @@ function SummarySceneView({ episode, ending, run, feedback, onRetry }: Props) {
             <Button variant="ghost" className="mt-3" onClick={downloadRun}>익명 기록 JSON 내보내기</Button>
           </div>
         </details>
-      </div>
-    </Screen>
+      </main>
+    </div>
   );
 }
 
