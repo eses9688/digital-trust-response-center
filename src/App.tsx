@@ -1,6 +1,6 @@
 import "./device.css";
 import "./outer.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, HashRouter, Routes, Route } from "react-router-dom";
 import Splash from "./pages/Splash";
 import Dashboard from "./pages/Dashboard";
 import EpisodePlayer from "./pages/EpisodePlayer";
@@ -9,10 +9,12 @@ import CaseHistory from "./pages/CaseHistory";
 import PreferencesPage from "./pages/PreferencesPage";
 import { usePreferences } from "./storage/preferences";
 
+const Router = import.meta.env.VITE_ROUTER_MODE === "hash" ? HashRouter : BrowserRouter;
+
 function App() {
   const { reduceMotion } = usePreferences();
   return (
-    <BrowserRouter>
+    <Router>
       <div data-reduce-motion={reduceMotion}>
         <Routes>
           <Route path="/" element={<Splash />} />
@@ -23,7 +25,7 @@ function App() {
           <Route path="/settings" element={<PreferencesPage />} />
         </Routes>
       </div>
-    </BrowserRouter>
+    </Router>
   );
 }
 

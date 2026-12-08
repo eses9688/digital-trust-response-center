@@ -2,6 +2,8 @@
 
 **DTRC(Digital Trust Response Center)** 는 일상에서 마주치는 디지털 범죄와 개인정보 침해를 가상 PC와 스마트폰에서 체험하는 한국어 브라우저 게임입니다. 대학생과 청년층을 주요 대상으로 하며, 어떤 정보를 확인하고 어디서 멈출지, 피해가 발생했을 때 무엇부터 대응할지 연습할 수 있습니다.
 
+[웹에서 DTRC 플레이](https://eses9688.github.io/digital-trust-response-center/)
+
 ## 시작하기
 
 Node.js 24와 npm을 권장합니다. 개발 기준 브랜치는 `reboot`입니다.
@@ -63,5 +65,7 @@ npm run lint
 npm run build   # TypeScript 검사 및 프로덕션 빌드
 npm run preview # 빌드 결과를 로컬에서 확인
 ```
+
+GitHub Pages는 `reboot`에 변경을 푸시할 때 GitHub Actions에서 빌드한 `dist/`를 배포합니다. [배포 내역](https://github.com/eses9688/digital-trust-response-center/actions/workflows/deploy-pages.yml)
 
 설계와 시나리오 상세는 [PLANNING.md](PLANNING.md), 변경 이력과 브라우저 검증 범위는 [PROGRESS.md](PROGRESS.md)에 기록합니다.
