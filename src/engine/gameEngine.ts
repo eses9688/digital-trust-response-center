@@ -121,6 +121,7 @@ export function makeCompletedRun(
   if (!ending) return undefined;
   return {
     runId, episodeId: episode.id, endingId: ending.id,
+    ...(episode.contentVersion === undefined ? {} : { contentVersion: episode.contentVersion }),
     result: classifyResult(run.state), damage: run.state.damage, recovery: run.state.recovery,
     contained: run.state.contained, reported: run.state.reportType !== null,
     reportType: run.state.reportType, actions: run.actions, durationMs: Math.max(0, durationMs),

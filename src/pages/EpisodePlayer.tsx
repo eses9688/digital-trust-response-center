@@ -148,7 +148,7 @@ function EpisodeExperience({ entry, episode }: { entry: EpisodeCatalogEntry; epi
   const [showIntro, setShowIntro] = useState(true);
   const [attempt, setAttempt] = useState(0);
   if (showIntro) return <EpisodeIntro entry={entry} onStart={() => {
-    void playEffect(entry.id === "ep5" ? "ring" : entry.id === "ep1" ? "mail" : "message");
+    void playEffect(entry.episode?.scenes.some((scene) => scene.kind === "phone" && scene.calls) ? "ring" : entry.id === "ep1" ? "mail" : "message");
     window.scrollTo(0, 0);
     setShowIntro(false);
   }} />;

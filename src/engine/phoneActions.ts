@@ -150,7 +150,8 @@ export function getPhoneActions(scene: PhoneScene): SceneAction[] {
     ...(scene.feed ?? []).flatMap((post) => feedActions(post, scene.reportGoTo)),
     ...(scene.calls ? callActions() : []),
     ...(scene.finance ? financeActions(scene.finance) : []),
-    ...(scene.finance && scene.reportGoTo ? [{ id: "phone-report", label: "모의 신고 화면 열기", goTo: scene.reportGoTo }] : []),
+    ...((scene.finance || scene.browser?.appName) && scene.reportGoTo
+      ? [{ id: "phone-report", label: "모의 신고 화면 열기", goTo: scene.reportGoTo }] : []),
     ...(scene.messages ?? []).flatMap((message) => messageActions(message, scene.reportGoTo)),
     ...(scene.delivery?.shipments ?? []).map((item) => ({
       id: `shipment:${item.id}`, label: `공식 배송 정보 확인: ${item.item}`,

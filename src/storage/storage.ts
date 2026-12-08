@@ -5,6 +5,10 @@ const STORAGE_KEY = "dtrc.progress";
 const LEGACY_KEY = "dtrc.collectedCards";
 const VERSION = 1;
 
+export function episodeProgressKey(episodeId: string, contentVersion?: number): string {
+  return contentVersion === undefined ? episodeId : `${episodeId}:v${contentVersion}`;
+}
+
 type Progress = { version: number; runs: CompletedRun[]; cards: string[] };
 type StorageAccess = Pick<Storage, "getItem" | "setItem">;
 
@@ -30,6 +34,7 @@ function isAction(value: unknown): value is UserAction {
 
 function isRun(value: unknown): value is CompletedRun {
   return isObject(value) && typeof value.runId === "string" && typeof value.episodeId === "string"
+    && (value.contentVersion === undefined || (typeof value.contentVersion === "number" && Number.isInteger(value.contentVersion) && value.contentVersion > 1))
     && typeof value.endingId === "string"
     && ["prevented", "interrupted", "contained", "unresolved"].some((result) => result === value.result)
     && Array.isArray(value.damage) && value.damage.every((type) => typeof type === "string" && Object.hasOwn(damageLabels, type))
@@ -68,7 +73,7 @@ export function saveCompletedRun(run: CompletedRun, storage?: StorageAccess): bo
     target.setItem(STORAGE_KEY, JSON.stringify({
       version: VERSION,
       runs: [...progress.runs, { ...run, completedAt: new Date().toISOString() }],
-      cards: [...new Set([...progress.cards, run.episodeId])],
+      cards: [...new Set([...progress.cards, episodeProgressKey(run.episodeId, run.contentVersion)])],
     }));
     return true;
   } catch {
@@ -77,9 +82,10 @@ export function saveCompletedRun(run: CompletedRun, storage?: StorageAccess): bo
 }
 
 export function exportRun(run: CompletedRun): string {
-  const { episodeId, endingId, result, damage, recovery, contained, reported, reportType, durationMs } = run;
+  const { episodeId, contentVersion, endingId, result, damage, recovery, contained, reported, reportType, durationMs } = run;
   return JSON.stringify({
-    version: VERSION, episodeId, endingId, result, damage, recovery, contained, reported, reportType, durationMs,
+    version: VERSION, episodeId, ...(contentVersion === undefined ? {} : { contentVersion }),
+    endingId, result, damage, recovery, contained, reported, reportType, durationMs,
     actions: run.actions.map(({ actionId, sceneId, sequence, elapsedTime, timing }) => ({
       actionId, sceneId, sequence, elapsedTime, timing,
     })),

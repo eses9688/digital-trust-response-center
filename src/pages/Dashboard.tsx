@@ -4,13 +4,13 @@ import { DtrcHeader, DtrcIcon } from "../components/DtrcUi";
 import { EpisodeArtwork } from "../components/EpisodeArtwork";
 import { episodeCatalog } from "../data/episodeCatalog";
 import { getEpisodePresentation } from "../data/episodePresentation";
-import { loadProgress } from "../storage/storage";
+import { episodeProgressKey, loadProgress } from "../storage/storage";
 
 function Dashboard() {
   const [progress] = useState(loadProgress);
-  const completed = new Set(progress.runs.map(({ episodeId }) => episodeId));
+  const completed = new Set(progress.runs.map(({ episodeId, contentVersion }) => episodeProgressKey(episodeId, contentVersion)));
   const playable = episodeCatalog.filter(({ episode }) => episode);
-  const count = playable.filter(({ id }) => completed.has(id)).length;
+  const count = playable.filter(({ id, episode }) => completed.has(episodeProgressKey(id, episode?.contentVersion))).length;
 
   return <div className="dtrc-outer">
     <DtrcHeader />
@@ -25,7 +25,7 @@ function Dashboard() {
       <ul className="dtrc-grid">
         {playable.map((entry) => {
           const presentation = getEpisodePresentation(entry.id);
-          const done = completed.has(entry.id);
+          const done = completed.has(episodeProgressKey(entry.id, entry.episode?.contentVersion));
           const number = String(entry.episodeNumber).padStart(2, "0");
           return <li className="dtrc-card" key={entry.id}>
             <Link to={`/episode/${entry.id}`} className="dtrc-card-link">

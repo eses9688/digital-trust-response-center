@@ -9,10 +9,10 @@ const presentations: Record<string, Presentation> = {
     intro: ["건강검진을 받고 며칠이 지나 결과가 궁금해졌습니다.", "휴대전화에 결과를 확인할 수 있다는 안내가 도착했습니다."] },
   ep4: { title: "친구가 메시지를 보냈습니다", teaser: "친구에게서 온 갑작스러운 부탁.", accent: "#bca7fa", art: "chat",
     intro: ["평소 연락하던 친구에게서 새 메시지가 왔습니다.", "익숙한 프로필과 이어지는 대화 속에서 친구가 부탁한 일을 살펴보세요."] },
-  ep5: { title: "급하게 걸려온 전화", teaser: "낯선 번호, 익숙한 목소리.", accent: "#eb9aa9", art: "call",
-    intro: ["수업이 끝난 저녁, 저장되지 않은 번호에서 전화가 걸려옵니다.", "전화를 받거나 거절하고, 필요하다면 평소 쓰던 앱을 오가며 상황을 확인하세요."] },
-  ep6: { title: "믿을 만한 사람의 추천", teaser: "SNS에서 발견한 새로운 기회.", accent: "#91d4e1", art: "feed",
-    intro: ["하루를 마치고 평소처럼 SNS를 둘러봅니다.", "피드 사이에서 익숙한 경제 전문가가 등장하는 짧은 영상이 눈에 띕니다."] },
+  ep5: { title: "요약만 부탁했는데", teaser: "회의 자료를 정리할 시간이다.", accent: "#eb9aa9", art: "assistant",
+    intro: ["동아리 회의를 앞두고 행사팀에서 보낸 안내문을 받았습니다.", "평소 쓰던 AI 문서 도우미에 요약을 맡겨 보세요."] },
+  ep6: { title: "후기 300개가 전부 좋았다", teaser: "시험을 앞두고 눈에 들어온 강의.", accent: "#91d4e1", art: "reviews",
+    intro: ["자격증 시험이 일주일 앞으로 다가왔습니다.", "SNS를 보다가 실전 모의고사가 포함된다는 강의를 발견합니다."] },
 };
 
 export function getEpisodePresentation(id: string): Presentation | undefined {

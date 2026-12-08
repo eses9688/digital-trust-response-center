@@ -4,6 +4,8 @@ import episode3 from "./episodes/episode3";
 import episode4 from "./episodes/episode4";
 import episode5 from "./episodes/episode5";
 import episode6 from "./episodes/episode6";
+import archivedEpisode5 from "./episodes/archivedEpisode5";
+import archivedEpisode6 from "./episodes/archivedEpisode6";
 import type { EpisodeCatalogEntry } from "../types/types";
 
 export const episodeCatalog: EpisodeCatalogEntry[] = [
@@ -39,10 +41,19 @@ export const episodeCatalog: EpisodeCatalogEntry[] = [
     difficulty: 3,
     episode: episode4,
   },
-  { id: "ep5", episodeNumber: 5, title: episode5.title, icon: "☎️", difficulty: 3, episode: episode5 },
-  { id: "ep6", episodeNumber: 6, title: episode6.title, icon: "🎞️", difficulty: 3, episode: episode6 },
+  { id: "ep5", episodeNumber: 5, title: episode5.title, icon: "📄", difficulty: 3, episode: episode5 },
+  { id: "ep6", episodeNumber: 6, title: episode6.title, icon: "⭐", difficulty: 3, episode: episode6 },
 ];
 
+
+export const archivedEpisodes = [archivedEpisode5, archivedEpisode6];
+
+export function getEpisodeForRecord(id: string, contentVersion?: number) {
+  const episode = getEpisodeEntry(id)?.episode;
+  return episode?.contentVersion === contentVersion
+    ? episode
+    : archivedEpisodes.find((item) => item.id === id && item.contentVersion === contentVersion);
+}
 
 export function getEpisodeEntry(id: string) {
   return episodeCatalog.find((entry) => entry.id === id);

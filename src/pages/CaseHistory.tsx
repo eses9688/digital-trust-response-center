@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { DtrcHeader } from "../components/DtrcUi";
-import { getEpisodeEntry } from "../data/episodeCatalog";
+import { getEpisodeEntry, getEpisodeForRecord } from "../data/episodeCatalog";
 import { getEpisodePresentation } from "../data/episodePresentation";
 import { damageLabels } from "../engine/types";
 import { loadProgress } from "../storage/storage";
@@ -27,8 +27,9 @@ function CaseHistory() {
         : <ol className="grid gap-4">
           {[...progress.runs].reverse().map((run) => {
             const entry = getEpisodeEntry(run.episodeId);
-            const episode = entry?.episode;
-            const title = getEpisodePresentation(run.episodeId)?.title ?? entry?.title ?? run.episodeId;
+            const episode = getEpisodeForRecord(run.episodeId, run.contentVersion);
+            const current = episode && episode === entry?.episode;
+            const title = (current ? getEpisodePresentation(run.episodeId)?.title : episode?.title) ?? entry?.title ?? run.episodeId;
             const ending = episode?.endings.find(({ id }) => id === run.endingId);
             const actions = episode?.recommendedActions.filter((rule) => run.actions.some((action) =>
               action.actionId === rule.actionId && (!rule.timing || rule.timing === action.timing))) ?? [];
@@ -45,7 +46,7 @@ function CaseHistory() {
                 <summary className="cursor-pointer py-2">수행한 주요 학습 행동</summary>
                 <ul className="list-disc pl-5">{actions.map(({ actionId, label }) => <li key={actionId}>{label}</li>)}</ul>
               </details>}
-              {episode && <Link className="dtrc-button dtrc-secondary" to={`/episode/${run.episodeId}`}>다시 체험하기</Link>}
+              {current && <Link className="dtrc-button dtrc-secondary" to={`/episode/${run.episodeId}`}>다시 체험하기</Link>}
             </li>;
           })}
         </ol>}

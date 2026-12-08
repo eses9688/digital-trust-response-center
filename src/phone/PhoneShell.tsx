@@ -11,9 +11,10 @@ const titles: Record<PhoneScreen, string> = {
 
 export const touchButton = "min-h-11 rounded-lg px-3 py-2 text-sm hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-cyan-300";
 
-export function PhoneShell({ time, screen, children, onBack, onHome, onRecent, onExit, onFinish, onReport }: {
+export function PhoneShell({ time, screen, title, children, onBack, onHome, onRecent, onExit, onFinish, onReport }: {
   time: string;
   screen: PhoneScreen;
+  title?: string;
   children: ReactNode;
   onBack: () => void;
   onHome: () => void;
@@ -36,7 +37,7 @@ export function PhoneShell({ time, screen, children, onBack, onHome, onRecent, o
             <span aria-label="네트워크 5G, 배터리 86퍼센트">5G <span className="device-battery" aria-hidden /> 86%</span>
           </div>
           <header className={screen === "home" ? "sr-only" : "device-app-title"}>
-            <h1>{titles[screen]}</h1>
+            <h1>{title ?? titles[screen]}</h1>
           </header>
           <main className="device-phone-content">{children}</main>
           <nav aria-label="가상 스마트폰 내비게이션" className="device-nav">

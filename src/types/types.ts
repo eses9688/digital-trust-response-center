@@ -45,12 +45,13 @@ export type StoryMedia = {
   videoPath?: `/media/${string}`;
 };
 
-export type PageSegment =
+export type PageSegment = (
   | { type: "media"; media: StoryMedia }
   | { type: "text"; value: string }
+  | { type: "panel"; title: string; value: string; tone?: "success" | "warning" }
   | { type: "link"; value: string; targetPageId?: string; targetQuery?: string }
-  | { type: "action"; id: string; value: string; goTo?: string; effects?: Effects;
-      availableWhen?: string; unavailableWhen?: string };
+  | { type: "action"; id: string; value: string; goTo?: string; effects?: Effects; actionLabel?: string; primary?: boolean }
+) & { availableWhen?: string; unavailableWhen?: string };
 
 export type WebPage = {
   id: string;
@@ -58,11 +59,14 @@ export type WebPage = {
   title: string;
   body: PageSegment[];
   effects?: Effects;
+  availableWhen?: string;
 };
 
 export type BrowserScene = {
   id: string;
   kind: "browser";
+  appName?: string;
+  startPageId?: string;
   homeHint: string;
   suggestedQueries: string[];
   results: Record<string, SearchResultSet>;
@@ -379,6 +383,7 @@ export type Scene =
 
 export type Episode = {
   id: string;
+  contentVersion?: number;
   title: string;
   startSceneId: string;
   scenes: Scene[];

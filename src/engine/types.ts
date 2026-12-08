@@ -92,6 +92,7 @@ export type CompletedRun = {
   runId: string;
   completedAt?: string;
   episodeId: string;
+  contentVersion?: number;
   endingId: string;
   result: ResultType;
   damage: DamageType[];

@@ -864,3 +864,21 @@ EP.05에서는 별도 채널 확인, 대화·알림·가상 계정 활동을 재
 실제 대응 가이드는 여섯 에피소드에서 피해 여부와 노출 유형에 맞춰 표시한다. EP.01은 독립적인 주소·주문 내역 확인과 노출 후 조치, EP.04는 별도 연락처 확인과 공식 계정 복구, EP.06은 공식 원본·업체 정보 확인과 금융 피해 대응을 다룬다. 해당 내용을 [금융위원회 카드·금융정보 피해 대응 안내](https://www.korea.kr/news/policyNewsView.do?newsId=148772930), [Google 계정 복구 안내](https://support.google.com/accounts/answer/6294825?hl=ko), [미국 SEC AI와 투자 사기 안내](https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/artificial-intelligence-fraud), [경찰청 피해구제 안내](https://ecrm.police.go.kr/minwon/crs/quick/vichelp)와 대조했다. 한국 정책 연락처 및 공식 출처는 시뮬레이션 밖 실제 대응 안내로 표시한다.
 
 EP.05 최종 음원, EP.06 최종 영상, 실물 모바일 기기와 다양한 브라우저의 오디오 재생 점검은 후속 작업으로 남는다.
+
+## 34. EP.05·06 생성형 AI 시나리오 개편
+
+현재 플레이 가능한 EP.05와 EP.06은 이 절의 개정판이다. 이전 AI 음성 사칭 및 딥페이크 투자 광고 시나리오의 내용은 개발 이력으로 남긴다.
+
+### EP.05 · 요약만 부탁했는데
+
+동아리 행사 안내문을 가상 AI 문서 도우미에서 요약한다. 안내문 한 개만 사용하면 일정 요약을 볼 수 있다. 읽기와 승인 후 공유 권한을 포함한 폴더 전체를 연결하면 외부의 지시로 인해 예상 밖의 공유 승인 요청이 나타난다. 플레이어는 승인 화면에서 대상 파일·받는 사람·권한을 확인하고 취소하거나 모의 승인한다. 승인 이후에만 개인정보 노출을 기록한다. 활동 기록에서 외부 열람을 확인할 수 있으며, 권한을 회수해도 발생한 열람 기록은 유지한다. 외부 권한 회수와 동아리 자료 담당자 알림을 모두 마치면 대응 완료다. DTRC 모의 신고는 별도로 선택한다.
+
+공식 자료는 [KISA AI 도구 보안 권고](https://www.boho.or.kr/kr/bbs/view.do?bbsId=B0000127&menuNo=205021&nttId=72323)와 [개인정보보호위원회 생성형 AI 이용자 가이드](https://pipc.go.kr/np/cop/bbs/selectBoardArticle.do?bbsId=BS074&mCode=&nttId=12084)를 참고했다.
+
+### EP.06 · 후기 300개가 전부 좋았다
+
+SNS 강의 광고와 판매 페이지의 후기, 공개 샘플, 주문 조건, 별도 커뮤니티의 수강 경험을 비교한다. 후기 수와 문체로 진위를 단정하지 않고 결제 항목이 광고와 일치하는지 확인한다. 모의 결제의 최종 확정 이후에만 금전 피해와 주문 완료 기록을 생성한다. 광고·주문 기록을 보존하고 플랫폼에 가상 분쟁 해결을 요청하면 대응 완료다. 거래 피해 이력은 유지되고 접수만으로 환불이 확정되지는 않는다. DTRC 모의 신고는 분쟁 요청과 별개다.
+
+공식 자료는 [미국 FTC의 AI 생성 허위 후기 안내](https://www.ftc.gov/news-events/news/press-releases/2024/08/federal-trade-commission-announces-final-rule-banning-fake-reviews-testimonials)와 [한국소비자원 소비자상담 절차](https://www.kca.go.kr/odr/pg/ma/cnsutInfo.do)를 참고했다.
+
+두 편은 공통 스마트폰과 데이터 기반 가상 브라우저를 사용한다. 외부 앱·문서·결제에 연결하지 않으며 음원과 영상이 필요하지 않다. 에피소드 ID 및 저장 버전은 유지하고 개정 회차에 콘텐츠 버전을 기록한다. 이전 회차와 카드에는 원래 제목과 내용을 적용하며 개정판 완료 및 카드 획득은 별도로 집계한다.

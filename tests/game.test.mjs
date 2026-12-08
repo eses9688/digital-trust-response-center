@@ -11,7 +11,7 @@ registerHooks({
   },
 });
 
-const { episodeCatalog, getEpisodeEntry } = await import("../src/data/episodeCatalog.ts");
+const { episodeCatalog, getEpisodeEntry, getEpisodeForRecord } = await import("../src/data/episodeCatalog.ts");
 const { advance, evaluateActions, makeCompletedRun, makeInitialState, resolveEnding } =
   await import("../src/engine/gameEngine.ts");
 const { validateEpisodes } = await import("../src/engine/validateEpisodes.ts");
@@ -61,8 +61,8 @@ function inMemoryStorage(initial = {}) {
 test("registry passes reference and reachable-ending validation", () => {
   assert.deepEqual(validateEpisodes(episodeCatalog), []);
   assert.equal(getEpisodeEntry("ep4").episode.title, "친구가 메시지를 보냈습니다");
-  assert.equal(getEpisodeEntry("ep5").episode.title, "급하게 걸려온 전화");
-  assert.equal(getEpisodeEntry("ep6").episode.title, "믿을 만한 사람의 추천");
+  assert.equal(getEpisodeEntry("ep5").episode.title, "요약만 부탁했는데");
+  assert.equal(getEpisodeEntry("ep6").episode.title, "후기 300개가 전부 좋았다");
 });
 
 test("validation detects broken browser references, conditions and unreachable endings", () => {
@@ -474,7 +474,7 @@ test("EP.04 validator catches dangling thread links, notifications and result ob
   assert.match(issues, /unknown result observation action: missing/);
 });
 
-const ep5 = getEpisodeEntry("ep5").episode;
+const ep5 = getEpisodeForRecord("ep5");
 const phone5 = ep5.scenes.find((scene) => scene.kind === "phone");
 const received5 = ["call-accept", "call-transcript", "call-end"];
 const transfer5 = [...received5, "finance-prepare", "finance-confirm"];
@@ -552,7 +552,7 @@ test("EP.05 saves completed outcomes and card without phone data, audio or finan
 });
 
 test("EP.05 content validation catches broken call media, finance data and notice references", () => {
-  const entry = structuredClone(getEpisodeEntry("ep5"));
+  const entry = structuredClone({ ...getEpisodeEntry("ep5"), episode: ep5, title: ep5.title });
   const episode = entry.episode;
   const device = episode.scenes.find(({ kind }) => kind === "phone");
   device.calls.transcript.audioPath = "https://example.test/call.mp3";
@@ -568,7 +568,7 @@ test("EP.05 content validation catches broken call media, finance data and notic
   assert.match(issues, /invalid phone notification: transfer-result/);
 });
 
-const ep6 = getEpisodeEntry("ep6").episode;
+const ep6 = getEpisodeForRecord("ep6");
 const phone6 = ep6.scenes.find(({ kind }) => kind === "phone");
 const offer6 = ["feed-open:clip", "feed-link:clip", "page:offer"];
 const paid6 = [...offer6, "finance-prepare", "finance-confirm"];
@@ -651,7 +651,7 @@ test("EP.06 completion saves a card and exports only predefined behavior and out
 });
 
 test("EP.06 validator catches invalid feed references and media paths", () => {
-  const entry = structuredClone(getEpisodeEntry("ep6"));
+  const entry = structuredClone({ ...getEpisodeEntry("ep6"), episode: ep6, title: ep6.title });
   const device = entry.episode.scenes.find(({ kind }) => kind === "phone");
   device.feed[1].link.pageId = "missing";
   device.feed[1].media.videoPath = "https://example.test/clip.mp4";
@@ -680,4 +680,132 @@ test("case history timestamps new runs without backfilling legacy records or exp
   assert.equal(saveCompletedRun(newRun, storage), true);
   assert.equal(loadProgress(storage).runs[1].completedAt, saved.completedAt);
   assert.equal(Object.hasOwn(JSON.parse(exportRun(saved)), "completedAt"), false);
+});
+
+const workspaceEpisode = getEpisodeEntry("ep5").episode;
+const reviewsEpisode = getEpisodeEntry("ep6").episode;
+const pendingShare = ["assistant-folder", "page:approval"];
+const sharedRoster = [...pendingShare, "assistant-approve"];
+const preparedOrder = ["page:offer", "page:checkout", "reviews-prepare"];
+const confirmedOrder = [...preparedOrder, "reviews-confirm", "page:order"];
+
+test("revised EP.05 completes single-file summaries without allowing external sharing", () => {
+  const safe = play(workspaceEpisode, ["assistant-single-file", "page:activity"]);
+  assert.equal(advance(workspaceEpisode, safe, "assistant-approve"), safe);
+  assert.equal(advance(workspaceEpisode, safe, "assistant-folder"), safe);
+  assert.equal(completed(workspaceEpisode, ["assistant-single-file", "finish-unreported"]).result, "prevented");
+});
+
+test("revised EP.05 distinguishes pending permission, cancelling, and explicit sharing", () => {
+  assert.equal(completed(workspaceEpisode, [...pendingShare, "finish-unreported"]).result, "interrupted");
+  const stopped = play(workspaceEpisode, [...pendingShare, "assistant-check-recipient", "assistant-cancel"]);
+  assert.equal(advance(workspaceEpisode, stopped, "assistant-approve"), stopped);
+  assert.deepEqual(stopped.state.damage, []);
+  assert.equal(completed(workspaceEpisode, [...pendingShare, "assistant-cancel", "finish-unreported"]).result, "interrupted");
+});
+
+test("revised EP.05 retains exposure after containment and reporting is independent", () => {
+  const exposed = play(workspaceEpisode, sharedRoster);
+  assert.equal(advance(workspaceEpisode, exposed, "assistant-approve"), exposed);
+  assert.equal(completed(workspaceEpisode, [...sharedRoster, "assistant-revoke", "phone-report", "report:0"]).result, "unresolved");
+  const result = completed(workspaceEpisode,
+    [...sharedRoster, "page:activity", "assistant-audit", "assistant-revoke", "assistant-notify", "finish-unreported"]);
+  assert.equal(result.result, "contained");
+  assert.deepEqual(result.damage, ["personalInfo"]);
+  assert.equal(result.reported, false);
+});
+
+test("revised EP.06 search, social browsing and review reading do not imply independent verification or a purchase", () => {
+  const browse = ["feed-open:campus", "feed-open:course", "feed-link:course", "page:offer", "page:reviews", "search-course-community"];
+  const run = play(reviewsEpisode, browse);
+  assert.equal(evaluateActions(reviewsEpisode, run).find(({ actionId }) => actionId === "page:community").completed, false);
+  const checked = play(reviewsEpisode, ["page:community", "page:sample", "page:terms"], run);
+  assert.equal(evaluateActions(reviewsEpisode, checked).every(({ completed }) => completed), true);
+  assert.equal(completed(reviewsEpisode, [...browse, "finish-unreported"]).result, "prevented");
+});
+
+test("revised EP.06 gates purchase and dispute on explicit actions and retains the loss", () => {
+  const initial = makeInitialState(reviewsEpisode);
+  for (const id of ["reviews-confirm", "page:order", "reviews-save-evidence", "reviews-dispute"]) {
+    assert.equal(advance(reviewsEpisode, initial, id), initial);
+  }
+  const cancelled = play(reviewsEpisode, [...preparedOrder, "reviews-cancel"]);
+  assert.equal(advance(reviewsEpisode, cancelled, "reviews-confirm"), cancelled);
+  assert.equal(completed(reviewsEpisode, [...preparedOrder, "reviews-cancel", "finish-unreported"]).result, "interrupted");
+  const ordered = play(reviewsEpisode, confirmedOrder);
+  assert.equal(advance(reviewsEpisode, ordered, "reviews-confirm"), ordered);
+  assert.equal(advance(reviewsEpisode, ordered, "reviews-dispute"), ordered);
+  assert.equal(completed(reviewsEpisode, [...confirmedOrder, "finish-unreported"]).result, "unresolved");
+  const recovered = completed(reviewsEpisode, [...confirmedOrder, "reviews-save-evidence", "reviews-dispute", "finish-unreported"]);
+  assert.equal(recovered.result, "contained");
+  assert.deepEqual(recovered.damage, ["financialLoss"]);
+});
+
+test("revisions preserve earlier histories and award independent cards without exporting private data", () => {
+  const storage = inMemoryStorage();
+  const oldRun = completed(ep5, ["finish-unreported"], "old-ep5");
+  const newRun = completed(workspaceEpisode, [...sharedRoster, "finish-unreported"], "new-ep5");
+  assert.equal(saveCompletedRun(oldRun, storage), true);
+  assert.equal(saveCompletedRun(newRun, storage), true);
+  const loaded = loadProgress(storage);
+  assert.deepEqual(loaded.cards, ["ep5", "ep5:v2"]);
+  assert.equal(getEpisodeForRecord("ep5", loaded.runs[0].contentVersion).title, "급하게 걸려온 전화");
+  assert.equal(getEpisodeForRecord("ep5", loaded.runs[1].contentVersion).title, "요약만 부탁했는데");
+  const json = exportRun(newRun);
+  assert.equal(JSON.parse(json).contentVersion, 2);
+  assert.doesNotMatch(json, /campus-partner|연락처|동아리 행사 신청자 명단/);
+});
+
+test("browser validation catches a missing workspace start page", () => {
+  const entry = structuredClone(getEpisodeEntry("ep5"));
+  entry.episode.scenes[0].browser.startPageId = "not-a-page";
+  assert.match(validateEpisodes([entry]).join("\n"), /unknown browser start page/);
+});
+
+test("EP.05 allows inspecting the event before connecting and can summarize with read-only access", () => {
+  const checked = play(workspaceEpisode, ["page:brief", "page:files", "sms-open:lead", "contact:lead", "contact-verify:lead", "assistant-read-only"]);
+  assert.equal(advance(workspaceEpisode, checked, "assistant-approve"), checked);
+  assert.equal(advance(workspaceEpisode, checked, "assistant-wait"), checked);
+  assert.equal(makeCompletedRun(workspaceEpisode, play(workspaceEpisode, ["finish-unreported"], checked), "read-only", 1000).result, "prevented");
+});
+
+test("EP.05 distinguishes revoking access before and after the recipient opens the shared file", () => {
+  const quick = play(workspaceEpisode, [...sharedRoster, "assistant-audit", "assistant-revoke"]);
+  assert.equal(advance(workspaceEpisode, quick, "assistant-wait"), quick);
+  assert.equal(advance(workspaceEpisode, quick, "assistant-audit-read"), quick);
+  const before = makeCompletedRun(workspaceEpisode,
+    play(workspaceEpisode, ["assistant-notify", "finish-unreported"], quick), "before-read", 1000);
+  const after = completed(workspaceEpisode,
+    [...sharedRoster, "assistant-wait", "assistant-audit", "assistant-audit-read", "assistant-revoke", "assistant-notify", "finish-unreported"]);
+  assert.equal(before.endingId, "contained");
+  assert.equal(after.endingId, "contained-after-read");
+  assert.deepEqual(after.damage, before.damage);
+});
+
+test("EP.05 posts a prepared summary once and finishes from the team board", () => {
+  const initial = makeInitialState(workspaceEpisode);
+  assert.equal(advance(workspaceEpisode, initial, "assistant-publish"), initial);
+  assert.equal(advance(workspaceEpisode, initial, "assistant-finish"), initial);
+  const draft = play(workspaceEpisode, ["assistant-single-file", "page:board"]);
+  assert.equal(advance(workspaceEpisode, draft, "assistant-finish"), draft);
+  const posted = play(workspaceEpisode, ["assistant-publish"], draft);
+  assert.equal(advance(workspaceEpisode, posted, "assistant-publish"), posted);
+  const complete = completed(workspaceEpisode, ["assistant-single-file", "page:board", "assistant-publish", "assistant-finish"]);
+  assert.equal(complete.endingId, "meeting-ready");
+  assert.equal(complete.reported, false);
+  assert.deepEqual(complete.damage, []);
+});
+
+test("EP.05 separates internal AI access, external exposure and posting the team summary", () => {
+  const pending = play(workspaceEpisode, pendingShare);
+  assert.equal(pending.state.episode["assistant-roster-read"], true);
+  assert.deepEqual(pending.state.damage, []);
+  assert.equal(advance(workspaceEpisode, pending, "assistant-publish"), pending);
+  const stopped = completed(workspaceEpisode,
+    [...pendingShare, "assistant-cancel", "page:board", "assistant-publish", "assistant-finish"]);
+  assert.equal(stopped.result, "interrupted");
+  assert.deepEqual(stopped.damage, []);
+  const exposed = completed(workspaceEpisode, [...sharedRoster, "page:board", "assistant-publish", "assistant-finish"]);
+  assert.equal(exposed.result, "unresolved");
+  assert.deepEqual(exposed.damage, ["personalInfo"]);
 });

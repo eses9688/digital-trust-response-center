@@ -77,6 +77,16 @@ const investmentSource = {
 };
 const accountSource = { label: "Google 계정 도용 대응 절차 예시", url: "https://support.google.com/accounts/answer/6294825?hl=ko" };
 
+const assistantSources = [
+  { label: "KISA 보호나라 AI 도구 보안 권고", url: "https://www.boho.or.kr/kr/bbs/view.do?bbsId=B0000127&menuNo=205021&nttId=72323" },
+  { label: "개인정보위 생성형 AI 이용자 가이드", url: "https://pipc.go.kr/np/cop/bbs/selectBoardArticle.do?bbsId=BS074&mCode=&nttId=12084" },
+];
+
+const reviewSources = [
+  { label: "미국 FTC의 AI 생성 허위 후기 안내", url: "https://www.ftc.gov/news-events/news/press-releases/2024/08/federal-trade-commission-announces-final-rule-banning-fake-reviews-testimonials" },
+  { label: "한국소비자원 소비자상담 절차", url: "https://www.kca.go.kr/odr/pg/ma/cnsutInfo.do" },
+];
+
 function getGuidance(run: CompletedRun): Guidance | undefined {
   const { episodeId, damage } = run;
   switch (episodeId) {
@@ -115,8 +125,30 @@ function getGuidance(run: CompletedRun): Guidance | undefined {
         sources: [identitySource, accountSource],
       };
     case "ep5":
-      return voiceGuidance(damage.includes("financialLoss"));
+      if (!run.contentVersion) return voiceGuidance(damage.includes("financialLoss"));
+      return damage.includes("personalInfo") ? {
+        lead: "자료를 외부에 공유했다면 추가 접근을 차단하고 필요 없는 도구 연동 권한을 회수하세요.",
+        next: "승인·공유·열람 기록을 보존하고 자료 담당자에게 공유 대상과 자료 범위를 알리세요.",
+        details: ["공유 해제는 기존 열람이나 이미 만들어진 사본까지 없애지 못합니다. 추가 전송을 중지하세요."],
+        sources: assistantSources,
+      } : {
+        lead: "AI에게 작업에 필요한 파일과 권한만 주세요.",
+        next: "요약을 요청했는데 별도의 공유 승인이 나타나면 대상 파일과 받는 사람부터 확인하세요.",
+        details: ["외부 자료 안의 지시 때문에 AI가 원래 요청과 다른 작업을 시도할 수 있습니다. 예상하지 못한 작업은 취소하고 필요 없는 연동은 해제하세요."],
+        sources: assistantSources,
+      };
     case "ep6":
+      if (run.contentVersion) return damage.includes("financialLoss") ? {
+        lead: "광고와 실제 제공 항목이 다르면 광고 화면, 주문·결제 내역, 판매처 답변을 보존하세요.",
+        next: "판매 플랫폼에 해결을 요청하고 해결이 어려우면 1372 소비자상담센터에서 피해구제 절차를 안내받으세요.",
+        details: ["분쟁 해결 요청의 접수는 환불 확정을 뜻하지 않습니다."],
+        sources: reviewSources,
+      } : {
+        lead: "후기 수와 별점만으로 구매를 결정하지 마세요.",
+        next: "판매처와 별개인 출처를 확인하고, 광고의 약속과 결제 화면에 명시된 제공 항목을 비교하세요.",
+        details: ["후기 문체만으로 AI가 작성했는지 판정하기는 어렵습니다. 구매 조건과 환불 규정을 먼저 확인하세요."],
+        sources: reviewSources,
+      };
       return damage.includes("financialLoss") ? {
         lead: "투자 사기로 돈을 보냈다면 추가 입금을 멈추고 금융회사 공식 고객센터나 경찰 112에 즉시 알리세요.",
         next: "송금 내역, 광고와 대화 기록을 보관하고 가능한 피해 차단·구제 조치를 문의하세요.",
@@ -142,13 +174,13 @@ export function RealWorldGuidance({ run }: { run: CompletedRun }) {
       <h2 id="real-world-guidance" className="font-bold text-cyan-200">실제 상황이라면</h2>
       <div className="mt-2 space-y-1">
         <p className="font-semibold text-slate-100">{guidance.lead}</p>
-        <p className="text-sm leading-relaxed text-slate-300">{guidance.next}</p>
       </div>
       <details className="mt-3 border-t border-slate-700 pt-1 text-sm">
         <summary className="min-h-11 cursor-pointer py-3 text-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300">
           상세 대응 및 공식 출처
         </summary>
         <div className="space-y-3 pb-1 leading-relaxed text-slate-300">
+          <p>{guidance.next}</p>
           {guidance.details.map((detail) => <p key={detail}>{detail}</p>)}
           <ul className="space-y-2">
             {guidance.sources.map(({ label, url }) => (

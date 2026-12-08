@@ -131,6 +131,7 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
   function appLabel(app: PhoneAppId) {
     if (app === "installed") return scene.installable?.name ?? phoneApps.installed;
     if (app === "delivery") return scene.delivery?.name ?? phoneApps.delivery;
+    if (app === "browser") return scene.browser?.appName ?? phoneApps.browser;
     return phoneApps[app];
   }
 
@@ -151,9 +152,10 @@ export default function PhoneSceneView({ scene, state, damage, recovery, actions
     </div>;
   }
 
-  return <PhoneShell time={scene.time} screen={screen} onExit={onExit}
+  return <PhoneShell time={scene.time} screen={screen} title={screen === "browser" ? appLabel("browser") : undefined} onExit={onExit}
     onFinish={screen === "home" ? () => onAdvance("finish-unreported") : undefined}
-    onReport={screen === "home" && scene.finance && scene.reportGoTo ? () => onAdvance("phone-report") : undefined}
+    onReport={screen === "home" && (scene.finance || scene.browser?.appName) && scene.reportGoTo
+      ? () => onAdvance("phone-report") : undefined}
     onHome={() => dispatch({ type: "home" })}
     onRecent={() => dispatch({ type: "recent" })}
     onBack={() => {

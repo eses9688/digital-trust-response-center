@@ -174,6 +174,9 @@ export function validateEpisodes(entries: EpisodeCatalogEntry[]): string[] {
       }
       const browser = scene.kind === "browser" ? scene : scene.kind === "phone" ? scene.browser : undefined;
       if (!browser) continue;
+      if (browser.startPageId && !Object.hasOwn(browser.pages, browser.startPageId)) {
+        issue(`unknown browser start page: ${browser.startPageId}`);
+      }
       for (const query of browser.suggestedQueries) {
         if (!Object.hasOwn(browser.results, query)) issue(`unknown browser query: ${query}`);
       }

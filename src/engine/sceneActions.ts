@@ -10,9 +10,9 @@ export function getBrowserActions(scene: BrowserScene): SceneAction[] {
       id: result.actionId, label: `검색: ${query}`, effects: result.effects,
     })),
     ...Object.values(scene.pages).flatMap((page) => [
-      { id: `page:${page.id}`, label: `${page.title} 확인`, effects: page.effects },
+      { id: `page:${page.id}`, label: `${page.title} 확인`, effects: page.effects, availableWhen: page.availableWhen },
       ...page.body.flatMap((segment) => segment.type === "action"
-        ? [{ ...segment, label: segment.value }]
+        ? [{ ...segment, label: segment.actionLabel ?? segment.value }]
         : []),
     ]),
   ];

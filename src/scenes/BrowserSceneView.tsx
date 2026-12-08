@@ -40,7 +40,7 @@ function tabLabel(scene: BrowserScene, tab: BrowserEntry): string {
 
 function BrowserSceneView({ scene, onAdvance, onClose, actions, embedded, ref, mediaActive = true, episodeState = {} }: Props) {
   const [tabs, setTabs] = useState<Tab[]>([
-    { id: 0, current: emptySearch, back: [] },
+    { id: 0, current: scene.startPageId ? { kind: "page", pageId: scene.startPageId } : emptySearch, back: [] },
   ]);
   const nextTabId = useRef(1);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -67,6 +67,8 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions, embedded, ref, m
   }
 
   function openPage(pageId: string) {
+    const page = scene.pages[pageId];
+    if (!page || (page.availableWhen && episodeState[page.availableWhen] !== true)) return;
     navigate({ kind: "page", pageId });
     onAdvance(`page:${pageId}`);
   }
@@ -79,7 +81,10 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions, embedded, ref, m
 
   useImperativeHandle(ref, () => ({
     openLinkedPage(pageId) {
-      addTab({ kind: "page", pageId });
+      const page = scene.pages[pageId];
+      if (page && (!page.availableWhen || episodeState[page.availableWhen] === true)) {
+        addTab({ kind: "page", pageId });
+      }
     },
     back: goBack,
   }));
@@ -234,10 +239,18 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions, embedded, ref, m
                 <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
                   <p className="text-slate-100 font-bold mb-3">{page.title}</p>
                   <div className="text-slate-300 whitespace-pre-line leading-relaxed">
-                    {page.body.filter((segment) => segment.type !== "action"
-                      || ((!segment.availableWhen || episodeState[segment.availableWhen] === true)
-                        && (!segment.unavailableWhen || episodeState[segment.unavailableWhen] !== true))).map((segment, i) =>
-                      segment.type === "media" ? (
+                    {page.body.map((segment, i) => {
+                      if ((segment.availableWhen && episodeState[segment.availableWhen] !== true)
+                        || (segment.unavailableWhen && episodeState[segment.unavailableWhen] === true)) return null;
+                      return (
+                      segment.type === "panel" ? (
+                        <section key={i} role={segment.tone ? "status" : undefined}
+                          className={`my-3 rounded-lg border bg-slate-800 p-3 ${segment.tone === "warning"
+                            ? "border-amber-500" : segment.tone === "success" ? "border-emerald-600" : "border-slate-700"}`}>
+                          <h2 className="mb-1 font-bold text-slate-100">{segment.title}</h2>
+                          <p className="break-words">{segment.value}</p>
+                        </section>
+                      ) : segment.type === "media" ? (
                         mediaActive && <MediaStoryboard key={`${page.id}:${i}`} media={segment.media} />
                       ) : segment.type !== "text" ? (
                         <button
@@ -249,14 +262,18 @@ function BrowserSceneView({ scene, onAdvance, onClose, actions, embedded, ref, m
                                 ? runSearch(segment.targetQuery)
                                 : undefined
                           }
-                          className="text-cyan-400 underline underline-offset-2 cursor-pointer"
+                          className={segment.type === "action" && segment.primary
+                            ? "my-2 block min-h-11 w-full rounded-lg bg-cyan-700 px-3 py-2 font-bold text-white hover:bg-cyan-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500"
+                            : scene.appName
+                              ? "my-1 block min-h-11 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-left font-semibold text-cyan-300"
+                              : "text-cyan-400 underline underline-offset-2 cursor-pointer"}
                         >
                           {segment.value}
                         </button>
                       ) : (
                         <span key={i}>{segment.value}</span>
-                      )
-                    )}
+                      ));
+                    })}
                   </div>
                 </div>
               </div>

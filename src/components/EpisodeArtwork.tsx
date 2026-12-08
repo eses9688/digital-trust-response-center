@@ -35,6 +35,18 @@ export function EpisodeArtwork({ art, accent }: Props) {
           <path d="M130 74h134v55H151l-21 16Z" fill="#392e60"/><path d="M212 147h149v55l-22-16H212Z" fill="#273b60"/>
           <path d="M149 94h87m-87 13h58m27 60h104m-104 10h70m-8 39h16"/>
         </>}
+        {art === "assistant" && <>
+          <rect x="92" y="54" width="192" height="156" rx="12"/>
+          <path d="M92 80h192m-169 28h116m-116 18h94m-94 46h84"/>
+          <path d="M243 113h130v67h-37l-22 15v-15h-71Z" fill="#452e4c"/>
+          <path d="m308 125 6 14 15 6-15 6-6 14-6-14-15-6 15-6Z" fill={accent}/>
+        </>}
+        {art === "reviews" && <>
+          <rect x="102" y="64" width="274" height="145" rx="12"/>
+          <path d="M102 95h274m-249 65h149m-149 18h104"/>
+          <path d="m152 109 5 11 12 2-8 8 2 12-11-6-10 6 2-12-9-8 12-2Z" fill={accent}/>
+          <path d="M184 125h87m15 48 12 12 29-30m-3 15 16-15" fill="none"/>
+        </>}
         {art === "call" && <>
           <circle cx="242" cy="130" r="86" fill="none" opacity=".32"/><circle cx="242" cy="130" r="110" fill="none" opacity=".22"/>
           <rect x="179" y="35" width="124" height="199" rx="22"/><circle cx="241" cy="108" r="29" fill="#593449"/>
